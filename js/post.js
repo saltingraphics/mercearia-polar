@@ -1,4 +1,5 @@
 // Pós-processamento próprio: HDR com MSAA, oclusão de ambiente, bloom em cascata, foco em miniatura e cor.
+import { LITE } from './device.js';
 import * as THREE from 'three';
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 export class Post {
@@ -21,7 +22,7 @@ export class Post {
       vec2 q=v-.5;c*=1.-dot(q,q)*.42;c*=1.-fade;c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+time)*43758.5)-.5)/200.;gl_FragColor=vec4(c,1.);}`);
   }
   size(w, h) {
-    const H = THREE.HalfFloatType, o = { type: H, depthBuffer: false }; this.dispose(); this.w = w; this.h = h; this.rt = new THREE.WebGLRenderTarget(w, h, { type: H, samples: 4 }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    const H = THREE.HalfFloatType, o = { type: H, depthBuffer: false }; this.dispose(); this.w = w; this.h = h; this.rt = new THREE.WebGLRenderTarget(w, h, { type: H, samples: LITE ? 2 : 4 }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.d = []; let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.d.push([new THREE.WebGLRenderTarget(a, b, o), new THREE.WebGLRenderTarget(a, b, o)]); }
     this.s1 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o); this.s2 = new THREE.WebGLRenderTarget(w >> 2, h >> 2, o); this.aoT = new THREE.WebGLRenderTarget(w >> 1, h >> 1, { depthBuffer: false });
   }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { XMAS, TREE, MARKET, COOK, TIER, DOOR_A, LAKE, HOLES, PROPS, RIVALS, ISLAND, stations, INGS } from './data.js';
 import { sculpt, rgb, mixc, sstep } from './sculpt.js';
 import { mesh, grp, mat, rbox, cyl, sph, tor, lathe, plush, smooth, wet, glass, U, fish, fillet, ing, plate, at, Penguin, Beast, rod, fishGeo, sled, gull } from './models.js';
+import { LITE } from './device.js';
 import { mergeGeometries } from './vendor-bgu.js';
 const S = Math.sin, K = Math.cos, PI = Math.PI, TAU = PI * 2, V3 = THREE.Vector3, C3 = THREE.Color;
 let sd = 7; const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -17,7 +18,7 @@ export const AUR = NOISE + `vec3 aurora(vec3 d,float t){if(d.y<.03)return vec3(0
 export function buildWorld(r, scene) {
   const w = { up: [], scene, r, tier: -1 };
   // ----- rastros na neve -----
-  const TS = 2048, trt = new THREE.WebGLRenderTarget(TS, TS, { type: THREE.HalfFloatType, depthBuffer: false }); W.trail.value = trt.texture; const oc = new THREE.OrthographicCamera(-HALF, HALF, HALF, -HALF, -1, 1);
+  const TS = LITE ? 1024 : 2048, trt = new THREE.WebGLRenderTarget(TS, TS, { type: THREE.HalfFloatType, depthBuffer: false }); W.trail.value = trt.texture; const oc = new THREE.OrthographicCamera(-HALF, HALF, HALF, -HALF, -1, 1);
   const MAXS = 256, sp = new Float32Array(MAXS * 3), sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3).setUsage(THREE.DynamicDrawUsage)); // xy + raio
   const sq = new Float32Array(MAXS); sg.setAttribute('q', new THREE.BufferAttribute(sq, 1).setUsage(THREE.DynamicDrawUsage)); const sm = new THREE.ShaderMaterial({ vertexShader: `attribute float q;varying float a;void main(){gl_Position=vec4(position.x/${HALF}.,position.y/${HALF}.,0.,1.);a=q;gl_PointSize=position.z*${(TS / HALF).toFixed(1)};}`, fragmentShader: `varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(smoothstep(1.,.45,d)*a);}`, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, transparent: true });
   const stampSc = new THREE.Scene(), pts = new THREE.Points(sg, sm); pts.frustumCulled = false; stampSc.add(pts); const fm = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .0035, depthTest: false, depthWrite: false }), fadeSc = new THREE.Scene(); fadeSc.add(new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), fm)); let sn = 0, fc = 0;
@@ -28,7 +29,7 @@ export function buildWorld(r, scene) {
   w.paths = R => { path(-R - .6, 1.5, -12, 1.6, .6, .55); path(0, R + 1.5, 7, 13, .8, .6); path(7, 13, 10, 24, .8, .6); path(0, R + 1.5, -7, 13, .8, .5); path(-7, 13, -10, 24, .7, .5); path(-R * .6, R + .6, R * .6, R + .6, .9, .7); path(R + .6, 1.5, 16, 7, .5, .35); path(7, 13, 17, 13, .6, .45); path(17.5, -4.5, 14, 8, .5, .4); path(R + 1.5, 2, 20, 1, .7, .6); path(20, 1, 36, 3.4, .75, .65); path(33.5, 3, 38.5, 3, .9, .6); w.trailFlush(); };
 
   // ----- neve -----
-  const sgeo = new THREE.PlaneGeometry(1, 1, 500, 400); { const p = sgeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * 2, y = p.getY(i) * 2, e = v => Math.sign(v) * (Math.abs(v) * 28 + Math.pow(Math.abs(v), 5) * 34); p.setXYZ(i, e(x) + 8, 0, -e(y) + 1); } sgeo.computeBoundingSphere(); sgeo.boundingSphere.radius = 100; const n = sgeo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
+  const sgeo = new THREE.PlaneGeometry(1, 1, LITE ? 280 : 500, LITE ? 220 : 400); { const p = sgeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * 2, y = p.getY(i) * 2, e = v => Math.sign(v) * (Math.abs(v) * 28 + Math.pow(Math.abs(v), 5) * 34); p.setXYZ(i, e(x) + 8, 0, -e(y) + 1); } sgeo.computeBoundingSphere(); sgeo.boundingSphere.radius = 100; const n = sgeo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
   const snow = new THREE.MeshStandardMaterial({ color: 0xe2ecfb, roughness: .82 });
   snow.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uTrail: W.trail, uR: W.R, uGl: W.glitter, uSun: W.sun, uSunC: W.sunC, uNight: W.night, uTime: W.time });
@@ -89,7 +90,7 @@ export function buildWorld(r, scene) {
   const stM = new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, roughness: .08, transmission: 0, emissive: 0x2a7fb0, emissiveIntensity: .22, clearcoat: 1 }), st = new Penguin({ color: 'c0', hat: 'coroa', neck: 'n0', face: 'f0', back: 'capa' }); st.g.traverse(o => { if (o.isMesh) o.material = stM; }); w.stat = grp(mesh(cyl(.8, .95, .5), mat(0xd6ecf7, .4), 0, .22, 0), at(st.g, 0, .47, 0, 0, 1.25)); w.stat.visible = false; scene.add(w.stat);
 
   // ----- luzes -----
-  w.hemi = new THREE.HemisphereLight(0xcfe4ff, 0x9fb2d0, 1); w.sun = new THREE.DirectionalLight(0xffffff, 3); w.sun.castShadow = true; w.sun.shadow.mapSize.set(2048, 2048); const sc = w.sun.shadow.camera; sc.left = -19; sc.right = 19; sc.top = 17; sc.bottom = -17; sc.near = 1; sc.far = 80; w.sun.shadow.bias = -.0004; w.sun.shadow.normalBias = .035; w.sun.shadow.radius = 3; scene.add(w.hemi, w.sun, w.sun.target);
+  w.hemi = new THREE.HemisphereLight(0xcfe4ff, 0x9fb2d0, 1); w.sun = new THREE.DirectionalLight(0xffffff, 3); w.sun.castShadow = true; w.sun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048); const sc = w.sun.shadow.camera; sc.left = -19; sc.right = 19; sc.top = 17; sc.bottom = -17; sc.near = 1; sc.far = 80; w.sun.shadow.bias = -.0004; w.sun.shadow.normalBias = .035; w.sun.shadow.radius = 3; scene.add(w.hemi, w.sun, w.sun.target);
   w.warm = new THREE.PointLight(0xffc894, 20, 13, 1.5); w.warm.position.set(0, 2.9, .4); w.warm2 = new THREE.PointLight(0xffa050, 14, 9, 1.7); w.warm2.position.set(0, 2.2, 7.4); scene.add(w.warm, w.warm2);
   // neve caindo
   const N = 2600, pg = new THREE.BufferGeometry(), pa = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) pa[i] = Math.random(); pg.setAttribute('position', new THREE.BufferAttribute(pa, 3)); w.flake = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: W.time, c: { value: new V3() }, k: { value: .4 }, w: { value: .3 }, h: { value: 700 } }, vertexShader: 'uniform float t,k,w,h;uniform vec3 c;varying float a;void main(){vec3 B=vec3(44.,20.,40.);vec3 p=position*B;float s=.6+fract(position.x*37.)*.8;p.y-=t*(1.1+w*3.)*s;p.x+=t*w*4.*s+sin(t*.8+position.z*40.)*.5;p.z+=cos(t*.6+position.x*40.)*.4;p=mod(p-c,B)+c-B*vec3(.5,0.,.5);a=step(fract(position.y*91.),k)*smoothstep(20.,15.,p.y);vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(14.,h*.08*s/-m.z);}', fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(1.15),smoothstep(.5,.1,d)*.8*a);}' }); const fl = new THREE.Points(pg, w.flake); fl.frustumCulled = false; scene.add(fl);

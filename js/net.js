@@ -35,6 +35,21 @@ class Signal { // role: 'h' (dono) ou 'g' (convidado)
   async send(type, dst, sdp) { const iv = crypto.getRandomValues(new Uint8Array(12)), d = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(JSON.stringify({ id: rid(12), type, src: this.me, sdp })))), p = pkt(0x30, mstr(this.base + dst), iv, d); for (const w of this.ws) if (w && w.up && w.readyState === 1) w.send(p); }
   close() { this.bye = true; for (const w of this.ws) if (w) w.close(); }
 }
+
+// ---------- quem está online ----------
+// Cada jogo avisa a cada 30 s o apelido e o modo, cifrado com a chave pública do painel. Só quem tem a chave privada (no Mac do João) consegue ler.
+const PUB = { kty: 'RSA', e: 'AQAB', alg: 'RSA-OAEP-256', ext: true, n: 'ys9ibwSL5eHKrLJZnRPlqnhSRYegtAu8BjDH3eBbQr4-j9MTiIfVGrTt4Q3UntQjNJA573sOEJorBlHnHkFBoDyLen0B4iv4VWcPSDMGcnXZ9uBEYhfs_4BzxqU0HgXtwLVulwlm8fkLftBcetgryCR1BUxEB-rGCNc7ydEn3AoJp9lRtKiVibxeKCrwmhToE9wdG0Y8Ir-kux-WBhiLpK8JaFoPH-OltI43uGgzLJQH3KDLN_joZdIQJg2I9gwD2qKN0gimZCJCJQhRNI6JsKiDBSs89XyeZm_xfhdYXuHobTwdjLffatQxFsgW6lCpWMa4qLroKO0_NAOMz0mKTQ' }, OA = { name: 'RSA-OAEP', hash: 'SHA-256' }, short = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('grupo' + s))).slice(0, 3), b => b.toString(16).padStart(2, '0')).join('');
+export class Presence extends Signal {
+  constructor(info) { super('', 'g'); this.info = info; this.n = 0; this.base = 'mpolar2/on1/'; }
+  async open() { this.key = await crypto.subtle.importKey('jwk', PUB, OA, false, ['encrypt']); await Promise.any(BROKERS.map((u, i) => this.link(u, i))); let last = '', t = 0; const beat = async () => { const a = this.info(), k = a.slice(0, 4).join(); if (k === last && Date.now() - t < 29000) return; last = k; t = Date.now(); const g = a[2] ? await short(a[2]) : ''; const m = [this.me, ++this.n, a[0], a[1], g, ...a.slice(3)]; this.put(await this.seal(m)); this.end = await this.seal([this.me, ++this.n, a[0], 9, '']); }; beat(); setInterval(() => beat().catch(() => { }), 4000); addEventListener('pagehide', () => this.end && this.put(this.end)); return this; }
+  async seal(m) { return pkt(0x30, mstr(this.base + 'h'), new Uint8Array(await crypto.subtle.encrypt(OA, this.key, enc.encode(JSON.stringify(m))))); }
+  put(p) { for (const w of this.ws) if (w && w.up && w.readyState === 1) w.send(p); } async read() { }
+}
+export class Panel extends Signal {
+  constructor(jwk, on) { super('', 'h'); this.jwk = jwk; this.cb = on; this.base = 'mpolar2/on1/'; this.last = new Map(); }
+  async open() { this.key = await crypto.subtle.importKey('jwk', this.jwk, OA, false, ['decrypt']); await Promise.any(BROKERS.map((u, i) => this.link(u, i))); return this; }
+  async read(d) { try { const m = JSON.parse(dec.decode(await crypto.subtle.decrypt(OA, this.key, d))); if (!Array.isArray(m) || typeof m[0] !== 'string' || !(m[1] > (this.last.get(m[0]) || 0))) return; if (this.last.size > 5000) this.last.clear(); this.last.set(m[0], m[1]); this.cb(m); } catch { } }
+}
 const gathered = pc => new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 2000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); });
 const ticker = (f, ms) => { const u = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`])), w = new Worker(u); w.onmessage = f; return () => { w.terminate(); URL.revokeObjectURL(u); }; }; // segue rodando com a aba escondida
 

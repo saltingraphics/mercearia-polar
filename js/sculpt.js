@@ -1,4 +1,5 @@
 // Escultor: mistura volumes (SDF com união suave) e gera uma malha orgânica única por "surface nets".
+import { LITE } from './device.js';
 import * as THREE from 'three';
 const C = new THREE.Color(), E = new THREE.Euler(), Q = new THREE.Quaternion();
 function prep(p) {
@@ -27,7 +28,7 @@ function field(P, x, y, z, wantCol) {
   }
   return d;
 }
-export function sculpt(prims, cell = .035, paint) {
+export function sculpt(prims, cell = .035, paint) { if (LITE) cell *= 1.3;
   const P = prims.map(prep), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (const o of P) if (!o.sub) for (let a = 0; a < 3; a++) {
     if (o.t === 'c') { lo[a] = Math.min(lo[a], o.a[a] - o.ra, o.b[a] - o.rb); hi[a] = Math.max(hi[a], o.a[a] + o.ra, o.b[a] + o.rb); }
