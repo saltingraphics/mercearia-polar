@@ -24,7 +24,7 @@ class Signal { // role: 'h' (dono) ou 'g' (convidado)
   }
   link(url, i) {
     return new Promise((ok, no) => {
-      if (this.bye) return no(); const w = this.ws[i] = new WebSocket(url, 'mqtt'); let buf = new Uint8Array(0), hb; w.binaryType = 'arraybuffer'; const t = setTimeout(() => { no(); w.close(); }, 8000);
+      if (this.bye) return no(); const w = this.ws[i] = new WebSocket(url, 'mqtt'); let buf = new Uint8Array(0), hb; w.binaryType = 'arraybuffer'; const t = setTimeout(() => { no(); w.close(); }, 16000);
       w.onopen = () => w.send(pkt(0x10, mstr('MQTT'), [4, 2, 0, 60], mstr('mp' + rid(16)))); w.onerror = () => no();
       w.onclose = () => { clearTimeout(t); clearInterval(hb); w.up = false; no(); if (!this.bye) setTimeout(() => this.link(url, i).catch(() => { }), 4000); };
       w.onmessage = e => { buf = cat(buf, new Uint8Array(e.data)); for (;;) { let n = 0, m = 1, k = 1, b; do { if (k >= buf.length) return; b = buf[k++]; n += (b & 127) * m; m *= 128; } while (b & 128 && k < 5); if (n > 60000) return w.close(); if (buf.length < k + n) return; const h = buf[0] >> 4, d = buf.slice(k, k + n); buf = buf.slice(k + n);
