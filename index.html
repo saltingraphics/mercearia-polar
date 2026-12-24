@@ -3,13 +3,32 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Mercearia Polar</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css">
+<meta name="description" content="Jogo 3D no navegador: cuide da peixaria de um pinguim, de 1 a 4 jogadores. Sem instalar nada."><meta name="theme-color" content="#101c44">
+<meta property="og:type" content="website"><meta property="og:title" content="Mercearia Polar"><meta property="og:description" content="Vem cuidar da peixaria do pinguim comigo! Até 4 jogadores, direto no navegador."><meta property="og:image" content="https://saltingraphics.github.io/mercearia-polar/convite.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<link rel="modulepreload" href="vendor/three.module.js"><link rel="modulepreload" href="vendor/three.core.js"><link rel="modulepreload" href="js/main.js"><link rel="modulepreload" href="js/world.js"><link rel="modulepreload" href="js/models.js"><link rel="modulepreload" href="js/sim.js"><link rel="modulepreload" href="js/ui.js">
 </head>
 <body>
 <canvas id="c" aria-label="Mundo do jogo"></canvas>
-<div id="load"><div class="lbox"><b>Mercearia Polar</b><div class="lbar"><i id="lb"></i></div><span id="lt">Quebrando o gelo</span></div></div>
+<div id="load">
+<svg class="lsc" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101c44"/><stop offset=".6" stop-color="#35568f"/><stop offset="1" stop-color="#7fb0d8"/></linearGradient><linearGradient id="au" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5affc8" stop-opacity="0"/><stop offset=".6" stop-color="#5affc8" stop-opacity=".34"/><stop offset="1" stop-color="#5ad1ff" stop-opacity="0"/></linearGradient><radialGradient id="gw"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset="1" stop-color="#ffb95a" stop-opacity="0"/></radialGradient><linearGradient id="sn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4faff"/><stop offset="1" stop-color="#b9d4ec"/></linearGradient></defs>
+<rect width="1600" height="900" fill="url(#sk)"/>
+<g class="aur"><path d="M-80 330C240 120 420 420 760 230S1330 130 1700 300V60C1330-40 1100 60 760 40S240-60-80 110Z" fill="url(#au)"/></g>
+<g fill="#fff"><circle cx="140" cy="110" r="3"/><circle cx="330" cy="70" r="2"/><circle cx="480" cy="190" r="2.5"/><circle cx="690" cy="90" r="2"/><circle cx="910" cy="150" r="3"/><circle cx="1120" cy="70" r="2.5"/><circle cx="1290" cy="190" r="2"/><circle cx="1470" cy="100" r="3"/><circle cx="1010" cy="260" r="2"/><circle cx="230" cy="260" r="2"/></g>
+<path d="M0 620L210 440L330 540L520 380L720 590L930 430L1120 560L1330 400L1600 610V900H0Z" fill="#5f8cbd"/><path d="M210 440L262 484L228 500L196 480L160 483ZM520 380L590 454L546 468L508 444L462 432ZM930 430L990 471L946 490L884 466ZM1330 400L1404 456L1350 470L1300 446L1262 453Z" fill="#dcebf8"/>
+<path d="M0 690C260 600 520 640 800 660S1340 600 1600 670V900H0Z" fill="#a9c8e4"/>
+<g id="lig"><circle cx="1130" cy="690" r="240" fill="url(#gw)"/><path d="M930 720A200 190 0 0 1 1330 720Z" fill="#eef6fd"/><path d="M938 668H1322M962 612H1298M1018 562H1242M1010 720V668M1250 720V668M980 668V612M1280 668V612M1050 612V562M1210 612V562M1130 562V531" stroke="#b4cee6" stroke-width="5" fill="none"/><path d="M1068 720V672A62 62 0 0 1 1192 672V720Z" fill="#ffc65c"/><path d="M1068 720V672A62 62 0 0 1 1192 672V720" fill="none" stroke="#fff" stroke-width="16"/></g>
+<g fill="#234f5c"><path d="M330 700L390 560L450 700Z"/><path d="M344 640L390 510L436 640Z"/><path d="M358 580L390 470L422 580Z"/><path d="M1450 720L1500 600L1550 720Z"/><path d="M1462 665L1500 556L1538 665Z"/></g><path d="M390 470L407 528L390 518L374 528ZM1500 556L1516 600L1500 592L1485 600Z" fill="#f4faff"/>
+<path d="M0 760C300 690 560 730 860 740S1360 700 1600 740V900H0Z" fill="url(#sn)"/>
+</svg>
+<div class="fl f1"></div><div class="fl f2"></div>
+<div class="lbox"><div class="logo"><h1><span data-t="Mercearia">Mercearia</span><span class="p" data-t="Polar">Polar</span></h1></div>
+<div class="ltr"><div class="lpw" id="lp"><svg viewBox="0 0 120 84" width="104" aria-hidden="true"><g class="pgs"><ellipse cx="50" cy="52" rx="44" ry="22" fill="#22324c"/><path d="M12 57C28 80 74 80 92 60C72 66 34 66 12 57Z" fill="#fffaf0"/><path d="M10 48L-2 38M10 54L-3 56" stroke="#ff9a3c" stroke-width="8" stroke-linecap="round"/><path d="M44 48C34 34 22 30 14 32C22 40 30 50 42 56Z" fill="#17243a"/><circle cx="90" cy="38" r="22" fill="#22324c"/><ellipse cx="97" cy="41" rx="14" ry="13" fill="#fffaf0"/><circle cx="99" cy="37" r="3.6" fill="#111"/><path d="M109 40L120 45L108 49Z" fill="#ff9a3c"/><path d="M71 27C74 6 102 4 110 24Z" fill="#f4633f"/><rect x="68" y="22" width="45" height="9" rx="4.500" fill="#fffaf0"/><circle cx="76" cy="9" r="6.500" fill="#fffaf0"/><path d="M70 50C78 60 90 62 102 58" stroke="#f4633f" stroke-width="8" fill="none" stroke-linecap="round"/></g></svg></div><div class="lbar"><i id="lb"></i></div></div>
+<span id="lt">Quebrando o gelo</span></div></div>
 <div id="world"></div>
 <div id="hud" hidden></div>
+<div id="lobby" hidden></div>
 <div id="menu" hidden></div>
 <div id="panel" hidden></div>
 <div id="toasts" role="status"></div>

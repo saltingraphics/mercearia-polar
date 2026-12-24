@@ -39,8 +39,11 @@ const gathered = pc => new Promise(r => { if (pc.iceGatheringState === 'complete
 const ticker = (f, ms) => { const u = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`])), w = new Worker(u); w.onmessage = f; return () => { w.terminate(); URL.revokeObjectURL(u); }; }; // segue rodando com a aba escondida
 
 export class Host extends Solo {
-  constructor(name, eq, save) { super(name, eq, save); this.solo = false; this.peers = new Map(); this.seq = 1; this.q = []; this.out = []; this.lt = performance.now(); }
-  async start() { this.code = rid(6); this.sig = await new Signal(this.code, 'h').open(); this.sig.on = m => this.signal(m).catch(() => { }); this.lt = performance.now(); this.stop = ticker(() => this.tick(), 33); return this; }
+  constructor(name, eq, save) { super(name, eq, save); this.solo = false; this.s.lobby = true; this.peers = new Map(); this.seq = 1; this.q = []; this.out = []; this.lt = performance.now(); }
+  async start(saved) { // o código da loja é sempre o mesmo, a não ser que outra aba já esteja com ele
+    const own = await new Promise(r => navigator.locks ? navigator.locks.request('mercearia-sala', { ifAvailable: true }, l => { r(!!l); return l ? new Promise(z => this.free = z) : 0; }).catch(() => r(true)) : r(true)); this.code = own && /^[A-Z]{6}$/.test(saved || '') ? saved : rid(6); this.own = own;
+    this.sig = await new Signal(this.code, 'h').open(); this.sig.on = m => this.signal(m).catch(() => { }); this.lt = performance.now(); this.stop = ticker(() => this.tick(), 33); return this;
+  }
   async signal(m) {
     if (m.type !== 'OFFER' || typeof m.src !== 'string' || !/^g[A-Z]{10}$/.test(m.src)) return; let p = this.peers.get(m.src); if (p) { if (p.ans) this.sig.send('ANSWER', m.src, p.ans); return; } if (this.peers.size > 8) return;
     const pc = new RTCPeerConnection(ICE); p = { pc, n: 0, win: 0 }; this.peers.set(m.src, p); pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) this.drop(m.src); };
@@ -55,7 +58,7 @@ export class Host extends Solo {
   drop(src) { const p = this.peers.get(src); if (!p) return; this.peers.delete(src); if (p.id) this.sim.leave(p.id); try { p.pc.close(); } catch { } }
   tick() { const n = performance.now(), dt = Math.min(1.2, (n - this.lt) / 1000); this.lt = n; this.run(dt); const e = this.sim.ev; if (e.length) { this.q.push(...e); this.out.push(...e); this.sim.ev = []; if (this.q.length > 200) this.q.splice(0, 100); } if ((this.bt = (this.bt || 0) + dt) < .062) return; this.bt = 0; const m = JSON.stringify({ k: 's', s: this.s, ev: this.out }); this.out = []; for (const p of this.peers.values()) if (p.id && p.dc.readyState === 'open' && (p.dc.bufferedAmount < 1e5 || m.length < 200)) p.dc.send(m); }
   poll() { const e = this.q; this.q = []; return e; }
-  close() { this.save(); this.stop && this.stop(); for (const p of this.peers.values()) { try { p.dc?.send('{"k":"end"}'); } catch { } setTimeout(() => p.pc.close(), 300); } this.sig && this.sig.close(); }
+  close() { this.save(); this.stop && this.stop(); this.free && this.free(); for (const p of this.peers.values()) { try { p.dc?.send('{"k":"end"}'); } catch { } setTimeout(() => p.pc.close(), 300); } this.sig && this.sig.close(); }
 }
 const cleanEq = e => { const o = {}; if (e && typeof e === 'object') for (const k of ['color', 'hat', 'neck', 'face', 'back']) if (/^[a-z]+\d?$/.test(e[k])) o[k] = e[k]; return o; };
 const safe = t => JSON.parse(t, (k, v) => typeof v === 'string' ? v.replace(/[<>&"'`]/g, '') : v); // o que vem de fora nunca vira HTML

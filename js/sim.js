@@ -77,6 +77,7 @@ export class Sim {
         p.eq = { ...p.eq, [a.c]: it.id }; break; }
       case 'pay': { const v = Math.min(s.debt, s.money); if (v > 0) { s.money -= v; s.debt -= v; if (!s.debt) s.late = 0; this.emit('paid', { v }); } break; }
       case 'name': s.name = String(a.n || '').replace(/[<>&]/g, '').trim().slice(0, 22) || s.name; this.dirty = true; break;
+      case 'go': if (id === 'p1') s.lobby = false; break;
       case 'em': p.em = { i: clamp(a.i | 0, 0, 3), t: 2.2 }; break;
     }
   }

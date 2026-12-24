@@ -119,6 +119,8 @@ export const LAKE = { x: -16, z: 1, r: 6.5 };
 export const HOLES = [{ x: -12.3, z: .6 }, { x: -13.6, z: 4.1 }, { x: -13.9, z: -2.9 }, { x: -17.2, z: .8 }];
 export const ISLAND = { x: 0, z: .2, hx: 1.3, hz: .48 };
 export const MARKET = { x: 36, z: -4, R: 5.2, sx: 36, sz: 1.7 };
+// Árvore de Natal na praça, de dezembro ao Dia de Reis
+export const XMAS = (d => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() < 7))(new Date()), TREE = { x: 9.3, z: -6.8 };
 export const PROPS = [ // árvores e pedras com colisão: x, z, raio, tipo
   [9.5, -11, .7, 't'], [12, -13.5, .8, 't'], [6, -13, .7, 't'], [-7, -12.5, .8, 't'], [-10, -10.5, .7, 't'], [-4, -15, .8, 't'], [1.5, -14, .7, 't'], [-13.5, -13, .9, 't'],
   [28.5, -11, .8, 't'], [29, 9.5, .8, 't'], [42.5, 5.5, .7, 't'], [13.5, 14.5, .7, 't'], [22, 15.5, .8, 't'], [-22.5, 9.5, .8, 't'], [-10.8, 14.2, .7, 't'], [-22, -8, .9, 't'], [-18, -10.8, .7, 't'],
@@ -167,7 +169,7 @@ export function collide(p, rad, s, st, sled) {
     box(p, rad, ISLAND.x, ISLAND.z, ISLAND.hx, ISLAND.hz);
     for (const q of st) if (q.solid !== false) circ(p, rad, q.x, q.z, q.r);
     circ(p, rad, HOLES[3].x, HOLES[3].z, .6);
-    for (const q of PROPS) circ(p, rad, q[0], q[1], q[2]);
+    for (const q of PROPS) circ(p, rad, q[0], q[1], q[2]); circ(p, rad, TREE.x, TREE.z, 1);
     for (const q of RIVALS) circ(p, rad, q.x, q.z, 3);
     circ(p, rad, MARKET.x, MARKET.z, MARKET.R + .2); box(p, rad, MARKET.sx, MARKET.sz - .35, 2.8, .5);
   }
