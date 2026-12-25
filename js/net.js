@@ -2,7 +2,7 @@ import { Sim } from './sim.js';
 const KEY = 'merceariaPolar.save'; export const loadSave = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }; const store = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { } }; export const clearSave = () => localStorage.removeItem(KEY);
 export const PUBLIC = 'https://saltingraphics.github.io/mercearia-polar/';
 export class Solo { // simulação no próprio navegador
-  constructor(name, eq, save) { this.me = 'p1'; this.sim = new Sim(save); this.sim.join('p1', name, eq); this.s = this.sim.s; this.host = true; this.solo = true; this.acc = 0; this.sv = 0; }
+  constructor(name, eq, save, who) { this.me = 'p1'; this.sim = new Sim(save); this.sim.join('p1', name, eq, who); this.s = this.sim.s; this.host = true; this.solo = true; this.acc = 0; this.sv = 0; }
   act(a) { this.sim.act(this.me, a); }
   run(dt) { this.acc = Math.min(this.acc + dt, 1.2); while (this.acc >= 1 / 60) { this.sim.step(1 / 60); this.acc -= 1 / 60; } if ((this.sv += dt) > 4 || this.sim.dirty) { this.sv = 0; this.sim.dirty = false; this.save(); } }
   poll(dt, paused) { if (!paused) this.run(dt); const e = this.sim.ev; this.sim.ev = []; return e; }
@@ -54,7 +54,7 @@ const gathered = pc => new Promise(r => { if (pc.iceGatheringState === 'complete
 const ticker = (f, ms) => { const u = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`])), w = new Worker(u); w.onmessage = f; return () => { w.terminate(); URL.revokeObjectURL(u); }; }; // segue rodando com a aba escondida
 
 export class Host extends Solo {
-  constructor(name, eq, save) { super(name, eq, save); this.solo = false; this.s.lobby = true; this.peers = new Map(); this.seq = 1; this.q = []; this.out = []; this.lt = performance.now(); }
+  constructor(name, eq, save, who) { super(name, eq, save, who); this.solo = false; this.s.lobby = true; this.peers = new Map(); this.seq = 1; this.q = []; this.out = []; this.lt = performance.now(); }
   async start(saved) { // o código da loja é sempre o mesmo, a não ser que outra aba já esteja com ele
     const own = await new Promise(r => navigator.locks ? navigator.locks.request('mercearia-sala', { ifAvailable: true }, l => { r(!!l); return l ? new Promise(z => this.free = z) : 0; }).catch(() => r(true)) : r(true)); this.code = own && /^[A-Z]{6}$/.test(saved || '') ? saved : rid(6); this.own = own;
     this.sig = await new Signal(this.code, 'h').open(); this.sig.on = m => this.signal(m).catch(() => { }); this.lt = performance.now(); this.stop = ticker(() => this.tick(), 33); return this;
@@ -67,7 +67,7 @@ export class Host extends Solo {
   }
   msg(p, data) {
     if (typeof data !== 'string' || data.length > 4000) return; const n = Date.now(); if (n - p.win > 1000) { p.win = n; p.n = 0; } if (++p.n > 90) return; let m; try { m = JSON.parse(data); } catch { return; }
-    if (!p.id) { if (m.k !== 'join') return; if (Object.keys(this.s.pl).length >= 4) { p.dc.send(JSON.stringify({ k: 'err', m: 'A sala já tem 4 pinguins' })); return; } p.id = 'p' + (++this.seq); this.sim.join(p.id, m.name, cleanEq(m.eq)); p.dc.send(JSON.stringify({ k: 'hi', id: p.id, s: this.s })); }
+    if (!p.id) { if (m.k !== 'join') return; if (Object.keys(this.s.pl).length >= 4) { p.dc.send(JSON.stringify({ k: 'err', m: 'A sala já tem 4 pinguins' })); return; } p.id = 'p' + (++this.seq); this.sim.join(p.id, m.name, cleanEq(m.eq), { u: m.u, own: m.own }); p.dc.send(JSON.stringify({ k: 'hi', id: p.id, s: this.s })); }
     else if (m.k === 'bye') this.drop([...this.peers].find(([, q]) => q === p)?.[0]); else if (m.k === 'a') { try { this.sim.act(p.id, m.a); } catch { } }
   }
   drop(src) { const p = this.peers.get(src); if (!p) return; this.peers.delete(src); if (p.id) this.sim.leave(p.id); try { p.pc.close(); } catch { } }
@@ -75,16 +75,16 @@ export class Host extends Solo {
   poll() { const e = this.q; this.q = []; return e; }
   close() { this.save(); this.stop && this.stop(); this.free && this.free(); for (const p of this.peers.values()) { try { p.dc?.send('{"k":"end"}'); } catch { } setTimeout(() => p.pc.close(), 300); } this.sig && this.sig.close(); }
 }
-const cleanEq = e => { const o = {}; if (e && typeof e === 'object') for (const k of ['color', 'hat', 'neck', 'face', 'back']) if (/^[a-z]+\d?$/.test(e[k])) o[k] = e[k]; return o; };
+const cleanEq = e => { const o = {}; if (e && typeof e === 'object') for (const k of ['color', 'hat', 'neck', 'face', 'back', 'set']) if (/^[a-z]+\d{0,2}$/.test(e[k])) o[k] = e[k]; return o; };
 const safe = t => JSON.parse(t, (k, v) => typeof v === 'string' ? v.replace(/[<>&"'`]/g, '') : v); // o que vem de fora nunca vira HTML
 export class Guest {
   constructor() { this.ev = []; this.solo = false; this.host = false; }
-  async connect(code, name, eq) {
+  async connect(code, name, eq, who = {}) {
     this.code = code; const sig = this.sig = await new Signal(code, 'g').open(), pc = this.pc = new RTCPeerConnection(ICE), dc = this.dc = pc.createDataChannel('jogo', { ordered: true });
     return new Promise((ok, no) => {
       let up = false, ans = false, rep; const fail = m => { clearTimeout(t); clearInterval(rep); if (up) { if (!this.bye) { this.bye = true; this.onlost && this.onlost(m); } } else { no(Error(m)); this.close(); } }, t = setTimeout(() => fail(ans ? 'Achei a sala, mas uma das redes bloqueou a ligação direta. Tente outra rede.' : 'Sala não encontrada. Confira o código e se o dono está com o jogo aberto.'), 18000);
       sig.on = m => { if (m.type === 'ANSWER' && !ans) { ans = true; clearInterval(rep); pc.setRemoteDescription(m.sdp).catch(() => fail('A resposta da sala veio errada. Tente de novo.')); } };
-      pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') fail(up ? 'A conexão com a sala caiu.' : 'Achei a sala, mas uma das redes bloqueou a ligação direta. Tente outra rede.'); }; dc.onopen = () => dc.send(JSON.stringify({ k: 'join', name, eq })); dc.onclose = () => fail('A conexão com a sala caiu.');
+      pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') fail(up ? 'A conexão com a sala caiu.' : 'Achei a sala, mas uma das redes bloqueou a ligação direta. Tente outra rede.'); }; dc.onopen = () => dc.send(JSON.stringify({ k: 'join', name, eq, ...who })); dc.onclose = () => fail('A conexão com a sala caiu.');
       dc.onmessage = e => { const m = safe(e.data); if (m.k === 'hi') { clearTimeout(t); up = true; this.me = m.id; this.s = m.s; sig.close(); ok(this); } else if (m.k === 's') { this.s = m.s; this.ev.push(...m.ev); } else if (m.k === 'err') fail(m.m); else if (m.k === 'end') fail('O dono da loja encerrou a partida.'); };
       pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => gathered(pc)).then(() => { const f = () => sig.send('OFFER', 'h', pc.localDescription); f(); rep = setInterval(f, 4000); }).catch(() => fail('Este navegador não aceita a conexão direta.'));
     });

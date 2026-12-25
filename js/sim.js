@@ -1,5 +1,5 @@
 // Simulação do jogo. Roda no navegador (solo) ou no servidor (co-op).
-import { COOK, EVENTS, MARKET, VERSION, DAY, FISH, TREASURE, INGS, ANIMALS, UP, CAP, STAFF, SPECIAL, COS, GOLD, DEF_EQ, RIVALS, WEATHER, TIER, HOLES, ISLAND, seatPos, doorPos, stations, xpNeed, bills, ranking } from './data.js';
+import { COOK, EVENTS, MARKET, VERSION, DAY, FISH, TREASURE, INGS, ANIMALS, UP, CAP, STAFF, SPECIAL, COS, GOLD, PC, free, wage, DEF_EQ, RIVALS, WEATHER, TIER, HOLES, ISLAND, seatPos, doorPos, stations, xpNeed, bills, ranking } from './data.js';
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), pick = a => a[Math.floor(R() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wpick = ws => { let t = R() * ws.reduce((a, b) => a + b, 0); for (let i = 0; i < ws.length; i++) if ((t -= ws[i]) < 0) return i; return 0; };
 const sum = a => a.reduce((x, y) => x + y, 0), r2 = v => Math.round(v * 100) / 100;
@@ -7,7 +7,7 @@ const sum = a => a.reduce((x, y) => x + y, 0), r2 = v => Math.round(v * 100) / 1
 export function newSave(name = 'Mercearia Polar') {
   return { v: VERSION, name, day: 1, money: 40, pearls: 6, xp: 0, lvl: 1, rep: 2.5, happy: 70, fame: 0, debt: 0, late: 0, tut: 0, served: 0,
     up: { rod: 0, knife: 0, bucket: 0, freezer: 0, vitrine: 0, boots: 0, igloo: 0, sign: 0, stove: 0, pantry: 0, sled: 0 }, ing: [10, 10, 10, 10], rec: {}, mk: [1, 1, 1, 1], staff: { fisher: 0, cutter: 0, server: 0 },
-    sp: {}, own: { avental: 1 }, raw: [0, 0, 0, 0, 0, 0, 0], fil: [0, 0, 0, 0, 0, 0, 0], dex: {}, rivals: RIVALS.map(r => ({ fame: r.fame })), weather: 'calm', goals: null };
+    sp: {}, own: {}, acc: {}, lulas: 0, raw: [0, 0, 0, 0, 0, 0, 0], fil: [0, 0, 0, 0, 0, 0, 0], dex: {}, rivals: RIVALS.map(r => ({ fame: r.fame })), weather: 'calm', goals: null };
 }
 const SAVE_KEYS = Object.keys(newSave());
 
@@ -15,22 +15,31 @@ export class Sim {
   constructor(save) {
     const nw = newSave(), old = save && save.v === VERSION ? JSON.parse(JSON.stringify(save)) : {}, s = this.s = { ...nw, ...old, up: { ...nw.up, ...old.up }, staff: { ...nw.staff, ...old.staff } };
     Object.assign(s, { phase: 'prep', t: 0, cust: [], npc: [], boards: [{ t: -1, p: 0 }, { t: -1, p: 0 }], pl: {}, today: this.blank(), sum: null, sleds: [this.sledHome(0)], ck: { g: null, s: null }, evn: null });
+    this.acc = s.acc || {}; delete s.acc; this.pk = {}; this.T = 0; this.hc = {}; s.sq = null; // contas ficam fora do que vai para os convidados
+    if (Object.keys(s.own).length) { const a = this.acct('dono'); a.own = { ...a.own, ...s.own }; s.own = {}; } // antes as roupas eram da loja
     if (!s.goals) s.goals = this.mkGoals();
     this.ev = []; this.id = 1; this.next = 3; this.nextR = 8; this.nextE = 45; this.restaff(); this.st = stations(s); this.dirty = false;
   }
   sledHome(i) { const d = doorPos(this.s.up.igloo, 1, 2.3); return { x: d.x, z: d.z + i * 1.9, r: Math.PI / 2, by: null }; }
   blank() { return { served: 0, lost: 0, gain: 0, tips: 0, ing: 0, caught: 0, sat: 0, fame: 0 }; }
-  save() { const o = {}; for (const k of SAVE_KEYS) o[k] = this.s[k]; return JSON.parse(JSON.stringify(o)); }
+  // ---------- conta de cada pinguim: carteira, roupas e trabalho do dia ----------
+  acct(k) { return this.acc[k] || (this.acc[k] = { n: '', w: 0, wk: 0, own: { avental: 1 } }); }
+  sync(id) { const p = this.s.pl[id], a = this.acc[this.pk[id]]; if (p && a) { p.w = a.w; p.wk = a.wk; p.own = a.own; } }
+  earn(id, n) { const a = this.acc[this.pk[id]]; if (a) { a.wk += n; this.sync(id); } }
+  has(id, c, it) { const a = this.acc[this.pk[id]]; return free(c, it) || !!(a && a.own[it]); }
+  save() { const o = {}; for (const k of SAVE_KEYS) o[k] = this.s[k]; o.acc = Object.fromEntries(Object.entries(this.acc).filter(([k]) => k[0] !== '_').slice(-80)); return JSON.parse(JSON.stringify(o)); }
   emit(k, o = {}) { this.ev.push({ k, ...o }); }
   get n() { return Math.max(1, Object.keys(this.s.pl).length); }
-  join(id, name, eq) {
+  join(id, name, eq, who) { // who: { u: código do navegador, own: roupas que a pessoa já tem }
+    let key = id === 'p1' ? 'dono' : who && /^[a-z0-9]{12,24}$/.test(who.u) ? 'u' + who.u : '_' + id; if (Object.entries(this.pk).some(([q, k]) => k === key && this.s.pl[q])) key = '_' + id;
+    this.pk[id] = key; const A = this.acct(key); A.n = String(name || 'Pinguim').slice(0, 14); if (who && who.own && typeof who.own === 'object') for (const c in COS) for (const it of COS[c].items) if (Object.hasOwn(who.own, it.id) && who.own[it.id]) A.own[it.id] = 1;
     const i = Object.keys(this.s.pl).length, d = doorPos(this.s.up.igloo, -1, 1.4);
     this.s.pl[id] = { name: String(name || 'Pinguim').slice(0, 14), x: d.x - i * .9, z: d.z + .6 + i * .5, r: 0, m: 0, h: false, hold: null, f: null, sl: null, su: 0, eq: { ...DEF_EQ, ...(eq || {}) }, slot: i, em: null };
-    if (id === 'p1' && this.s.pl[id].eq.set === 'ouro' && !this.s.own.ouro) this.s.pl[id].eq.set = 's0';
+    { const q = this.s.pl[id]; for (const c in COS) if (!this.has(id, c, q.eq[c])) q.eq[c] = DEF_EQ[c]; q.bag = null; this.sync(id); }
     if (i >= 2 && this.s.sleds.length < 2) this.s.sleds.push(this.sledHome(1));
     this.emit('join', { n: this.s.pl[id].name });
   }
-  leave(id) { const p = this.s.pl[id]; if (p) { this.unride(p); this.emit('bye', { n: p.name }); delete this.s.pl[id]; } }
+  leave(id) { const p = this.s.pl[id]; if (p) { this.unride(p); this.emit('bye', { n: p.name }); delete this.s.pl[id]; if (this.pk[id][0] === '_') delete this.acc[this.pk[id]]; delete this.pk[id]; } }
   unride(p) { if (p.sl !== null) { const q = this.s.sleds[p.sl]; if (q) q.by = null; p.sl = null; } }
   mkGoals() {
     const s = this.s, a = [], maxF = [1, 3, 4, 5, 6][s.up.rod], ft = Math.floor(rnd(0, maxF + 1)), k = Math.min(10, Math.floor(s.day / 2));
@@ -74,9 +83,11 @@ export class Sim {
       case 'fire': if (STAFF[a.id] && s.staff[a.id]) { s.staff[a.id] = 0; for (const b of s.boards) if (b.n) b.n = 0; for (const c of s.cust) c.cl = 0; this.restaff(); this.dirty = true; } break;
       case 'special': { const u = SPECIAL[a.id]; if (!u || s.sp[a.id]) break; if (s.pearls < u.pearls) return no('Faltam pérolas'); s.pearls -= u.pearls; s.sp[a.id] = 1; this.dirty = true; this.emit('buy', { id: a.id, n: u.n }); break; }
       case 'cos': { const c = COS[a.c], it = c && c.items.find(i => i.id === a.id); if (!it) break;
-        if (it.q && !s.own[it.id]) return no(`Atenda ${it.q.toLocaleString('pt-BR')} clientes para ganhar`);
-        if (it.p && !s.own[it.id]) { if (s.pearls < it.p) return no('Faltam pérolas'); s.pearls -= it.p; s.own[it.id] = 1; this.dirty = true; this.emit('buy', { id: it.id, n: it.n }); }
+        const A = this.acc[this.pk[id]]; if (it.q && !A.own[it.id]) return no(`Atenda ${it.q.toLocaleString('pt-BR')} clientes para ganhar`);
+        if (it.p && !A.own[it.id]) { const c = it.p * PC; if (A.w < c) return no(`Faltam ${c - A.w} na sua carteira`); A.w -= c; A.own[it.id] = 1; this.sync(id); this.dirty = true; this.emit('buy', { p: id, id: it.id, n: it.n }); }
         p.eq = { ...p.eq, [a.c]: it.id }; break; }
+      case 'sellp': if (s.pearls < 5) return no('Faltam pérolas'); s.pearls -= 5; s.money += 30; this.dirty = true; this.emit('paidp'); break;
+      case 'hit': this.hit(id, p); break;
       case 'pay': { const v = Math.min(s.debt, s.money); if (v > 0) { s.money -= v; s.debt -= v; if (!s.debt) s.late = 0; this.emit('paid', { v }); } break; }
       case 'name': s.name = String(a.n || '').replace(/[<>&]/g, '').trim().slice(0, 22) || s.name; this.dirty = true; break;
       case 'go': if (id === 'p1') s.lobby = false; break;
@@ -111,7 +122,8 @@ export class Sim {
       case 'cook': { if (q.c === 'u') { if (!h || h.k !== 'plate' || h.f < 0) no('Traga um prato com peixe'); else if (h.c) no('O prato já está pronto'); break; } const C = COOK[q.c], k = s.ck[q.c];
         if (!k) { if (!h || h.k !== 'plate' || h.f < 0) return no('Traga um prato com peixe'); if (h.c) return no('O prato já está pronto'); s.ck[q.c] = { f: h.f, i: h.i, t: 0 }; p.hold = null; this.emit('sizz', { p: id, c: q.c }); }
         else { if (h) return no('Esvazie as mãos para pegar o prato'); if (k.t < C.need) return no('Ainda não está pronto'); s.ck[q.c] = null; if (C.burn && k.t > C.need + C.burn) { this.emit('burn', { p: id }); return; } p.hold = { k: 'plate', f: k.f, i: k.i, c: q.c }; this.emit('put', { p: id }); } break; }
-      case 'trash': if (h) { p.hold = null; this.emit('trash', { p: id }); } break;
+      case 'rack': if (h && h.k === 'sword') this.rest(p); else { p.bag = h; p.hold = { k: 'sword' }; this.emit('sword', { p: id }); } break;
+      case 'trash': if (h && h.k === 'sword') this.rest(p); else if (h) { p.hold = null; this.emit('trash', { p: id }); } break;
       case 'counter': if (!h || h.k !== 'plate') return no('Traga um prato pronto'); this.deliver(p, id, no); break;
       case 'sign': this.act(id, { k: 'open' }); break;
     }
@@ -131,7 +143,7 @@ export class Sim {
     const s = this.s;
     if (f.tr !== undefined) { const t = TREASURE[f.tr]; s.money += t.money || 0; s.pearls += t.pearls || 0; if (t.xp) this.xp(t.xp); this.emit('tres', { p: id, i: f.tr }); return; }
     if (!p.hold) p.hold = { k: 'fish', l: [] }; if (p.hold.k !== 'fish') return;
-    p.hold.l.push(f.c); if (s.evn && s.evn.k === 'cardume' && f.c === s.evn.f && p.hold.l.length < CAP.bucket[s.up.bucket]) p.hold.l.push(f.c); s.today.caught++; const nw = !s.dex[f.c]; s.dex[f.c] = (s.dex[f.c] || 0) + 1; if (nw) s.pearls++;
+    p.hold.l.push(f.c); if (s.evn && s.evn.k === 'cardume' && f.c === s.evn.f && p.hold.l.length < CAP.bucket[s.up.bucket]) p.hold.l.push(f.c); s.today.caught++; const nw = !s.dex[f.c]; s.dex[f.c] = (s.dex[f.c] || 0) + 1; if (nw) s.pearls++; this.earn(id, 1);
     this.xp(2 + f.c); this.goal('catch'); this.goal('fish', 1, f.c); this.emit('catch', { p: id, f: f.c, nw }); this.tut(0);
   }
   match(o, h) { return h.f >= 0 && (o.c || '') === (h.c || '') && (o.f < 0 || o.f === h.f) && o.i.length === h.i.length && o.i.every(x => h.i.includes(x)); }
@@ -145,7 +157,7 @@ export class Sim {
   serve(c, plate, id) {
     const s = this.s, A = ANIMALS[c.a], fest = s.weather === 'fest' ? 1.5 : 1, sat = clamp(35 + c.p * 80, 0, 100);
     const price = Math.round((FISH[plate.f].price * (plate.c ? 1.2 : 1) + (plate.c ? COOK[plate.c].price : 0) + sum(plate.i.map(i => INGS[i].price))) * (1 + s.rep * .05) * (c.vip ? 1.6 : 1)), tip = Math.round(price * .3 * clamp(c.p * 1.2, 0, 1) * A.tip * fest);
-    s.money += price + tip; const d = s.today; d.served++; s.served++; if (s.served >= GOLD && !s.own.ouro) { s.own.ouro = 1; this.dirty = true; this.emit('gold'); } d.gain += price; d.tips += tip; d.sat += sat;
+    s.money += price + tip; const d = s.today; d.served++; s.served++; this.earn(id, 2); if (s.served >= GOLD) for (const q in s.pl) { const A = this.acc[this.pk[q]]; if (A && !A.own.ouro) { A.own.ouro = 1; this.sync(q); this.dirty = true; this.emit('gold', { p: q }); } } d.gain += price; d.tips += tip; d.sat += sat;
     s.happy = clamp(s.happy + (sat - s.happy) * .13, 0, 100); s.rep = clamp(s.rep + (sat > 50 ? (sat - 50) / 50 * .055 * (1.05 - s.rep / 5) : (sat - 50) / 50 * .08) * (c.vip ? 3 : 1), 0, 5);
     const fm = Math.round((1 + sat / 30) * (c.vip ? 3 : 1) * (s.sp.statue ? 1.1 : 1)); s.fame += fm; d.fame += fm;
     this.xp(6 + plate.f * 3 + plate.i.length * 2 + (plate.c ? 5 : 0)); this.goal('serve'); this.goal('tips', tip); if (sat > 80) this.goal('happy');
@@ -156,7 +168,7 @@ export class Sim {
 
   // ---------- passo ----------
   step(dt) {
-    const s = this.s; for (const k in s.ck) { const c = s.ck[k]; if (c) { const b = c.t; c.t += dt; if (b < COOK[k].need && c.t >= COOK[k].need) this.emit('ready', { c: k }); } } this.events(dt);
+    const s = this.s; this.T += dt; if (s.sq) this.squid(dt); for (const k in s.ck) { const c = s.ck[k]; if (c) { const b = c.t; c.t += dt; if (b < COOK[k].need && c.t >= COOK[k].need) this.emit('ready', { c: k }); } } this.events(dt);
     if (s.phase === 'open') {
       s.t += dt; if (s.t >= DAY) this.closing();
       if ((this.next -= dt) <= 0) { this.next = rnd(.75, 1.25) * (s.day === 1 ? 17 : 14.5) / this.dayMult() * (s.tut < 6 ? 1.4 : 1); this.spawn(); }
@@ -176,7 +188,7 @@ export class Sim {
   chop(b, d, i, by) {
     const s = this.s, F = FISH[b.t], room = CAP.vitrine[s.up.vitrine] - sum(s.fil);
     if (b.p >= 1 || (b.p += d) >= 1) { if (room < 1) { b.p = 1; if (!b.full) { b.full = 1; this.emit('no', { p: by, m: 'Vitrine cheia' }); } return false; }
-      s.fil[b.t] += Math.min(room, F.cuts); this.emit('chopped', { b: i, f: b.t, n: F.cuts }); b.t = -1; b.p = 0; b.full = 0; this.goal('chop'); this.xp(2); this.tut(2); return true; }
+      s.fil[b.t] += Math.min(room, F.cuts); this.emit('chopped', { b: i, f: b.t, n: F.cuts }); b.t = -1; b.p = 0; b.full = 0; this.goal('chop'); this.earn(by, 1); this.xp(2); this.tut(2); return true; }
     return false;
   }
   spawn(rival) {
@@ -219,20 +231,43 @@ export class Sim {
     o.m = 1; return false;
   }
   events(dt) {
-    const s = this.s, e = s.evn; if (e) { e.t -= dt; if (e.k === 'gaivota') { for (const id in s.pl) { const p = s.pl[id]; if (e.t < 10.5 && Math.hypot(p.x + .5, p.z - .2) < 1.75) { s.pearls++; s.evn = null; this.emit('gull', { ok: 1 }); return; } } } if (e.t <= 0) { if (e.k === 'gaivota') { let n = 0; for (let k = 0; k < 2; k++) { const t = this.choice(s.fil.map(x => x), -1, false); if (t >= 0 && s.fil[t] > 0) { s.fil[t]--; n++; } } this.emit('gull', { n }); } s.evn = null; } }
+    const s = this.s, e = s.evn; if (e) { e.t -= dt; if (e.k === 'gaivota') { for (const id in s.pl) { const p = s.pl[id]; if (e.t < 10.5 && Math.hypot(p.x + .5, p.z - .2) < 1.75) { s.pearls++; s.evn = null; this.emit('gull', { ok: 1 }); return; } } } if (e.k === 'lula') e.t = s.sq ? Math.max(.2, e.t) : 0; if (e.t <= 0) { if (e.k === 'gaivota') { let n = 0; for (let k = 0; k < 2; k++) { const t = this.choice(s.fil.map(x => x), -1, false); if (t >= 0 && s.fil[t] > 0) { s.fil[t]--; n++; } } this.emit('gull', { n }); } s.evn = null; } }
     if (s.phase !== 'open') { if (s.evn && s.phase === 'summary') s.evn = null; return; } if (s.tut < 6 || s.evn || (this.nextE -= dt) > 0) return; this.nextE = rnd(32, 55); this.startEvent();
   }
   startEvent(k) {
-    const s = this.s; k = k || pick(['cardume', 'aurora', 'excursao', 'promo', ...(sum(s.fil) > 2 ? ['gaivota', 'gaivota'] : [])]); s.evn = { k, t: EVENTS[k].t, T: EVENTS[k].t }; if (k === 'cardume') s.evn.f = wpick(FISH.map(f => f.w[s.up.rod]));
+    const s = this.s; k = k || (s.day > 1 && !s.lulas ? 'lula' : 0) || pick([...(s.day > 1 ? ['lula'] : []), 'cardume', 'aurora', 'excursao', 'promo', ...(sum(s.fil) > 2 ? ['gaivota', 'gaivota'] : [])]); s.evn = { k, t: EVENTS[k].t, T: EVENTS[k].t }; if (k === 'lula') { const H = HOLES[1]; s.lulas++; s.sq = { x: H.x + 1.2, z: H.z, r: Math.PI / 2, m: 0, path: [], st: 'up', t: 3.5, hp: 2 + this.n, mh: 2 + this.n, stun: 0, loot: null }; } if (k === 'cardume') s.evn.f = wpick(FISH.map(f => f.w[s.up.rod]));
     if (k === 'excursao') { const a = pick(ANIMALS.map((a, i) => i).filter(i => ANIMALS[i].lvl <= s.lvl)); for (let i = 0; i < 2 + Math.min(2, this.n); i++) { const n = s.cust.length; this.spawn(); if (s.cust.length > n) { const c = s.cust[n]; c.a = a; c.x = 8 + i * 1.1; c.z = 22 + i * .6; } } } this.emit('evn', { e: k, f: s.evn.f });
+  }
+  // ---------- lula ladra ----------
+  rest(p) { p.hold = p.bag || null; p.bag = null; }
+  lend() { const s = this.s; s.sq = null; if (s.evn && s.evn.k === 'lula') s.evn = null; for (const id in s.pl) if (s.pl[id].hold && s.pl[id].hold.k === 'sword') this.rest(s.pl[id]); }
+  back() { const s = this.s, L = s.sq && s.sq.loot; if (!L) return; s.money += L.m; for (const f of L.f) if (sum(s.fil) < CAP.vitrine[s.up.vitrine]) s.fil[f]++; s.sq.loot = null; }
+  aim(q) { if (q.st === 'in') { const f = this.front('vitrine'); this.go(q, f.x, f.z); } else if (q.st === 'out') this.go(q, HOLES[1].x + 1.1, HOLES[1].z); }
+  squid(dt) {
+    const s = this.s, q = s.sq; if (q.stun > 0) { q.stun -= dt; q.m = 0; return; }
+    if (q.st === 'up') { if ((q.t -= dt) <= 0) { q.st = 'in'; this.aim(q); } }
+    else if (q.st === 'in') { if (this.walk(q, dt, 1.75)) { q.st = 'grab'; q.t = 4; q.r = 0; this.emit('lgrab'); } }
+    else if (q.st === 'grab') { if ((q.t -= dt) <= 0) { const m = Math.min(Math.round(s.money * .2), 30 + s.lvl * 15), f = []; for (let i = 0; i < 3; i++) { const t = this.choice(s.fil, -1, false); if (t < 0) break; s.fil[t]--; f.push(t); } s.money -= m; q.loot = { m, f }; q.st = 'out'; this.aim(q); this.emit('lsteal', { m, n: f.length }); } }
+    else if (q.st === 'out') { if (this.walk(q, dt, 2.3)) { const L = q.loot || { m: 0, f: [] }; this.emit('lout', { m: L.m, n: L.f.length }); this.lend(); this.dirty = true; } }
+    else if ((q.t -= dt) <= 0) this.lend();
+  }
+  hit(id, p) {
+    const s = this.s, q = s.sq; if (!p.hold || p.hold.k !== 'sword' || p.sl !== null || this.T < (this.hc[id] || 0)) return; this.hc[id] = this.T + .38; this.emit('swing', { p: id });
+    if (!q || q.st === 'ko') return; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 2.4) return;
+    q.hp--; q.stun = .8; this.earn(id, 1); const x = q.x + dx / d * .9, z = q.z + dz / d * .9, T = TIER[s.up.igloo], r0 = Math.hypot(q.x, q.z), r1 = Math.hypot(x, z);
+    if (r0 < T.R ? r1 < T.R - .9 && z < T.cz - .9 : r1 > T.R + .7) { q.x = x; q.z = z; }
+    if (q.hp > 0) { if (q.st === 'grab') q.st = 'in'; this.aim(q); this.emit('lhit', { p: id }); return; }
+    const L = q.loot; this.back(); q.st = 'ko'; q.t = 2.2; q.stun = 0; q.m = 0; const v = 10 + s.lvl * 5; s.money += v; s.pearls += 2; this.earn(id, 4); this.xp(12); this.dirty = true; this.emit('lko', { p: id, v, l: L ? L.m : 0 });
   }
   closing() { const s = this.s; if (s.phase !== 'open') return; s.phase = 'closing'; for (const c of s.cust) if (c.st === 'queue' || c.st === 'walk') { c.st = 'leave'; c.mood = 1; c.seat = -1; c.path = this.exit(c); } this.emit('closing'); }
   endDay() {
-    const s = this.s, b = bills(s, this.n), tot = sum(b.map(x => x[1])), d = s.today; let short = 0;
+    this.back(); this.lend(); const s = this.s, b = bills(s, this.n), tot = sum(b.map(x => x[1])), d = s.today; let short = 0;
     s.money -= tot; if (s.money < 0) { short = -s.money; s.debt += short; s.money = 0; s.late++; s.rep = clamp(s.rep - .2 * s.late, 0, 5); } else if (!s.debt) s.late = 0;
+    const on = new Set(Object.values(this.pk)), W = Object.entries(this.acc).filter(([k, a]) => on.has(k) || a.wk > 0).map(([k, a]) => [k, a, wage(s.lvl, a.wk)]), need = sum(W.map(w => w[2])), kf = need ? Math.min(1, s.money * .5 / need) : 0, pays = []; let payT = 0; // o salário nunca passa de metade do que sobrou
+    for (const [, a, v0] of W) { const v = Math.floor(v0 * kf); a.w += v; a.wk = 0; payT += v; pays.push({ n: a.n, v }); } s.money -= payT; for (const id in s.pl) this.sync(id);
     const before = ranking(s).findIndex(r => r.me); s.rivals.forEach((r, i) => r.fame += Math.round(RIVALS[i].g * (1 + s.day * .07) * rnd(.6, 1.35) + d.lost * 1.5)); const pos = ranking(s).findIndex(r => r.me);
     let prize = 0; if (s.day % 5 === 0) { prize = [15, 9, 5, 2][pos]; s.pearls += prize; }
-    s.sum = { ...d, bills: b, tot, short, sat: d.served ? Math.round(d.sat / d.served) : 0, pos, before, prize, net: d.gain + d.tips - d.ing - tot }; s.phase = 'summary';
+    s.sum = { ...d, bills: b, tot, short, sat: d.served ? Math.round(d.sat / d.served) : 0, pos, before, prize, pays, payT, net: d.gain + d.tips - d.ing - tot - payT }; s.phase = 'summary';
     for (const n of s.npc) { n.path = []; n.act = 0; n.m = 0; if (n.k !== 'fisher') { if (n.hold && n.hold.k === 'fish') s.raw[n.hold.l[0]]++; n.hold = null; n.st = 0; } } for (const b of s.boards) b.n = 0; this.emit('end'); this.dirty = true;
   }
   nextDay() { const s = this.s; s.day++; s.phase = 'prep'; s.t = 0; s.sum = null; s.today = this.blank(); this.nextE = rnd(30, 50); s.mk = INGS.map(() => r2(rnd(.8, 1.35))); s.sleds.forEach((q, i) => { if (!q.by) Object.assign(q, this.sledHome(i)); }); s.weather = s.day % 5 === 0 ? 'fest' : R() < .2 ? 'snow' : 'calm'; s.goals = this.mkGoals(); this.emit('day', { d: s.day }); this.dirty = true; }

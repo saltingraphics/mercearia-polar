@@ -48,6 +48,7 @@ export const EVENTS = {
   aurora: { n: 'Aurora forte', d: () => 'Peixes mordem rápido e há mais tesouros', t: 28 },
   gaivota: { n: 'Gaivota ladra!', d: () => 'Chegue perto da vitrine para espantar', t: 13 },
   excursao: { n: 'Excursão!', d: () => 'Uma turma inteira a caminho', t: 8 },
+  lula: { n: 'Lula ladra!', d: () => 'Pegue o peixe-espada ao lado do iglu e bata nela', t: 30 },
   promo: { n: 'Queima no mercado', d: () => 'Tudo pela metade no Iglu Mercado', t: 50 },
 };
 
@@ -104,6 +105,9 @@ export const COS = {
   set: { n: 'Trajes', items: [
     { id: 'ouro', n: 'Cozinheiro dourado', p: 0, q: 10000 }, { id: 's0', n: 'Nenhum', p: 0 }, { id: 'chefbranco', n: 'Cozinheiro', p: 16 }, { id: 'noel', n: 'Traje de Noel', p: 18 }, { id: 'smoking', n: 'Smoking', p: 22 }] },
 };
+export const PC = 6; // roupas: moedas da carteira por ponto de preço
+export const free = (c, id) => { const i = COS[c] && COS[c].items.find(i => i.id === id); return !!i && !i.p && !i.q; };
+export const wage = (lvl, wk) => 6 + 2 * lvl + Math.min(wk, 10 + 3 * lvl); // salário do dia de cada pinguim: fixo + trabalho
 export const DEF_EQ = { color: 'c0', hat: 'gorro', neck: 'cachecol', face: 'f0', back: 'b0', set: 's0' };
 export const GOLD = 10000; // clientes atendidos para ganhar o cozinheiro dourado
 
@@ -147,6 +151,7 @@ export function stations(s) {
   INGS.forEach((g, i) => arc('ing' + i, 'ing', (-13 + i * 14.5) * (tier ? .92 : 1), .42, { i, locked: s.lvl < g.lvl }));
   arc('wardrobe', 'wardrobe', 57, .62); arc('trash', 'trash', -87, .36); if (s.rec.g) arc('cook_g', 'cook', -127, .6, { c: 'g' }); if (s.rec.s) arc('cook_s', 'cook', 127, .6, { c: 's' }); if (s.rec.u) arc('cook_u', 'cook', 81, .6, { c: 'u' });
   if (tier >= 1) L.push({ id: 'aqua', kind: 'deco', x: 3.1 + tier * .3, z: .1, r: .62, rot: 0 });
+  L.push({ id: 'rack', kind: 'rack', x: -(T.R + 2.2) * Math.SQRT1_2, z: (T.R + 2.2) * Math.SQRT1_2, r: .5, rot: -.45 });
   L.push({ id: 'market', kind: 'market', x: MARKET.sx, z: MARKET.sz, r: 1.7, rot: 0, solid: false });
   L.push({ id: 'vitrine', kind: 'vitrine', x: -.55, z: .2, r: .55, rot: 0, solid: false }, { id: 'plates', kind: 'plates', x: .85, z: .2, r: .45, rot: 0, solid: false });
   L.push({ id: 'counter', kind: 'counter', x: 0, z: T.cz, r: .32, rot: 0, solid: false }, { id: 'sign', kind: 'sign', x: T.hw - .28, z: T.cz, r: .5, rot: 0, solid: false });
@@ -195,7 +200,7 @@ export const xpNeed = l => Math.round(60 * Math.pow(l, 1.45));
 export function bills(s, n = 1) {
   const t = s.up.igloo, o = [['Aluguel do gelo', 14 + t * 34 + Math.min(90, s.day * 4)], ['Lenha e luz', 5 + (s.up.freezer + s.up.vitrine + s.up.stove + s.up.sign) * 6]];
   let pay = 0; for (const k in STAFF) if (s.staff[k]) pay += STAFF[k].pay[s.staff[k] - 1];
-  if (pay) o.push(['Salários', pay]);
+  if (pay) o.push(['Equipe contratada', pay]);
   if (n > 1) o.push(['Rancho da equipe', (n - 1) * (12 + t * 6)]);
   if (s.debt > 0) o.push(['Juros da dívida', Math.ceil(s.debt * .12)]);
   return o;

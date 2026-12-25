@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DECO, XMAS, TREE, MARKET, COOK, TIER, DOOR_A, LAKE, HOLES, PROPS, RIVALS, ISLAND, stations, INGS } from './data.js';
 import { sculpt, rgb, mixc, sstep } from './sculpt.js';
+import { sword } from './lula.js';
 import { mesh, grp, mat, rbox, cyl, sph, tor, lathe, plush, smooth, wet, glass, U, fish, fillet, ing, plate, at, Penguin, Beast, rod, fishGeo, sled, gull } from './models.js';
 import { LITE } from './device.js';
 import { buildDetails } from './detalhes.js';
@@ -151,6 +152,7 @@ function buildShop(w, s) {
   // caixa de gelo
   const fz = by('freezer'), F = grp(mesh(rbox(1.25, .7, .85, .08), mat(0x4f9fc6, .5), 0, .38, 0), mesh(rbox(1.33, .1, .93, .045), mat(0xf4fafd, .4), 0, .73, 0), mesh(rbox(1.1, .06, .7, .03), mat(0xdff3fc, .3), 0, .77, 0)); for (let i = 0; i < 22; i++) F.add(mesh(rbox(.14, .14, .14, .03), once('icu', () => new THREE.MeshPhysicalMaterial({ color: 0xd9f4ff, roughness: .1, clearcoat: 1, transparent: true, opacity: .75 })), ((i * 37) % 100 / 100 - .5) * .98, .8, ((i * 61) % 100 / 100 - .5) * .56, i, i * 2, i * 3)); F.position.set(fz.x, 0, fz.z); F.rotation.y = fz.rot; g.add(F); w.dyn.fz = grp(); w.dyn.fz.position.y = .87; F.add(w.dyn.fz);
   // tábuas
+  { const q = by('rack'), c = grp(...[-.38, .38].map(x => mesh(cyl(.045, .055, .95, 14), dk, x, .47, 0)), mesh(rbox(.95, .09, .12, .03), wood, 0, .78, 0), mesh(rbox(.95, .09, .3, .03), wood, 0, .1, .04), ...[-.38, .38].map(x => mesh(sph(.075), mat(0xf6fbff, .9), x, .96, 0, 0, 0, 0, [1, .6, 1]))), e = sword(); e.position.set(-.06, .14, .13); e.rotation.set(-.08, 0, -.12); c.add(e); w.dyn.sw = e; c.position.set(q.x, 0, q.z); c.rotation.y = q.rot; c.scale.setScalar(1.4); g.add(c); }
   w.dyn.bd = []; for (const q of w.st.filter(q => q.kind === 'board')) { const B = grp(mesh(rbox(1.2, .1, .8, .04), wl, 0, .78, 0), ...[[-.5, -.3], [.5, -.3], [-.5, .3], [.5, .3]].map(p => mesh(rbox(.1, .74, .1, .03), dk, p[0], .37, p[1])), mesh(rbox(1.05, .07, .65, .03), wood, 0, .3, 0), mesh(rbox(.82, .06, .52, .03), mat(0xc98f55, .7), -.05, .855, 0)); B.position.set(q.x, 0, q.z); B.rotation.y = q.rot; const k = grp(mesh(rbox(.34, .13, .016, .006), mat(0xe3e9ee, .15, .95), .17, 0, 0), mesh(rbox(.18, .055, .045, .02), mat(0x3a2a24, .6), -.09, .03, 0)); k.position.set(.42, .92, .1); k.rotation.set(PI / 2, 0, 1.2); B.add(k); const f = grp(); f.position.set(-.05, .96, 0); B.add(f); g.add(B); w.dyn.bd[q.b] = { f, k, B, t: -1 }; }
   // caixotes de acompanhamentos
   for (const q of w.st.filter(q => q.kind === 'ing')) { const c = grp(...[-.27, .27].map(z => mesh(rbox(.72, .3, .05, .02), wl, 0, .58, z)), ...[-.34, .34].map(x => mesh(rbox(.05, .3, .56, .02), wl, x, .58, 0)), mesh(rbox(.7, .05, .56, .02), wood, 0, .46, 0), mesh(rbox(.6, .44, .46, .04), dk, 0, .22, 0)); if (q.locked) { c.add(mesh(rbox(.78, .06, .62, .02), wood, 0, .76, 0)); const l = sign('NV ' + INGS[q.i].lvl, .4, .22, '#6d5a4c'); l.g.children[2].visible = false; l.g.position.set(0, .82, .05); l.g.rotation.x = -PI / 2; c.add(l.g); } w.dyn.cr[q.i] = grp(); c.add(w.dyn.cr[q.i]); c.position.set(q.x, 0, q.z); c.rotation.y = q.rot; g.add(c); }

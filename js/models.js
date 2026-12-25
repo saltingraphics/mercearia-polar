@@ -4,6 +4,7 @@ import { mergeGeometries } from './vendor-bgu.js';
 import { sculpt, rgb, mixc, sstep } from './sculpt.js';
 import { COS, FISH, INGS, ANIMALS } from './data.js';
 import { LITE } from './device.js';
+import { sword, Lula } from './lula.js';
 import { makeRoupas } from './roupas.js';
 export const U = { time: { value: 0 }, rim: { value: new THREE.Color(0xbfd9ff) }, night: { value: 0 } };
 const G = {}, M = {}; const once = (k, f) => G[k] || (G[k] = f());
@@ -135,9 +136,9 @@ export class Rig {
     this.arm = [-1, 1].map(s => { const p = grp(), m = mesh(gA, mA); p.position.set(s * ax, ay, az); m.scale.x = s; p.add(m); this.b.add(p); return p; });
     this.foot = gF ? [-1, 1].map(s => { const m = mesh(gF, mF, s * fx, 0, fz); this.g.add(m); return m; }) : null;
   }
-  setHold(h) { const k = h ? JSON.stringify(h) : ''; if (k === this.hk) return; this.hk = k; this.ho.clear(); if (h) { this.ho.add(h.k === 'fish' ? bucket(h.l) : plate(h)); this.ho.scale.setScalar(.3); } }
+  setHold(h) { const k = h ? JSON.stringify(h) : ''; if (k === this.hk) return; this.hk = k; this.ho.clear(); if (h) { if (h.k === 'sword') { const q = sword(); q.position.set(.12, .12, .02); q.rotation.set(.35, 0, -.4); this.ho.add(q); } else this.ho.add(h.k === 'fish' ? bucket(h.l) : plate(h)); this.ho.scale.setScalar(.3); } }
   update(dt, o) { // o: move, act (1 pesca, 2 corta), mood, wave
-    this.t += dt; const mv = o.move ? 1 : 0; this.w += (mv - this.w) * Math.min(1, dt * 10); const f = this.t * (this.rate || 10) * (o.sp || 1), w = this.w, hs = this.ho.scale.x; if (hs < 1) this.ho.scale.setScalar(Math.min(1, hs + dt * 6));
+    this.t += dt; const mv = o.move ? 1 : 0; this.w += (mv - this.w) * Math.min(1, dt * 10); const f = this.t * (this.rate || 10) * (o.sp || 1), w = this.w, hs = this.ho.scale.x; if (hs < 1) this.ho.scale.setScalar(Math.min(1, hs + dt * 6)); this.swg = Math.max(0, (this.swg || 0) - dt); { const u = this.swg > 0 ? 1 - this.swg / .34 : 0, q = u > 0 ? (u < .25 ? -u * 4 * .7 : -.7 + Math.min(1, (u - .25) / .3) * 2.3 - Math.max(0, u - .7) / .3 * 1.6) : 0; this.ho.rotation.set(Math.max(0, q) * .95, -q * .55, 0); }
     this.b.rotation.z = S(f) * .13 * w; this.b.rotation.x = w * .07 + (o.act === 2 ? .12 + S(this.t * 16) * .06 : 0); const br = S(this.t * 2.4) * .012; this.hop = Math.max(0, this.hop - dt); const hp = this.hop > 0 ? Math.abs(S(this.hop * 9)) * .28 : 0;
     this.b.position.y = Math.abs(S(f)) * .055 * w + hp; const sq = (this.sq || 0); this.sq = sq * Math.exp(-dt * 7) * 1; const sw = S(this.t * 22) * sq; this.b.scale.set(1 + br * .5 - sw * .5, 1 - br + sw, 1 + br * .5 - sw * .5);
     if (this.foot) this.foot.forEach((m, i) => { const p = f + i * PI; m.position.z = this.fz + S(p) * .13 * w; m.position.y = Math.max(0, K(p)) * .09 * w + hp * .85; });
@@ -243,7 +244,7 @@ export function makeIcons(env) {
   shot('igloo', grp(mesh(once('igi', () => sculpt([{ t: 'e', p: [0, 0, 0], r: [.6, .55, .6], c: 0xf4faff }, { t: 'c', a: [0, .02, .4], b: [0, .02, .72], ra: .27, rb: .27, c: 0xe4f2fc, k: .04 }, { t: 'c', a: [0, 0, .5], b: [0, 0, 1.1], ra: .18, rb: .18, c: 0x27364f, sub: 1, k: .02 }, { t: 'b', p: [0, -.6, 0], r: [2, .6, 2], sub: 1, k: .02 }], .03, (x, y, z, c) => (Math.abs((y / .15) % 1) < .12 || (z < .35 && Math.abs(S(Math.atan2(x, z) * 7 + Math.floor(y / .15) * 1.57)) < .1)) ? mixc(c, rgb(0x9cc4e2), .8) : c)), plush)), .5, .25, 1);
   shot('sign', grp(mesh(rbox(1, .5, .08, .04), wd, 0, .7, 0), mesh(rbox(.08, .7, .08, .02), wd, 0, .2, 0), mesh(fishGeo(4), wet, 0, .7, .09, 0, PI / 2, 0, .75)), .35, .15, 1);
   shot('stove', grp(mesh(lathe('braz', [[0, .5], [.3, .52], [.44, .72], [.46, .72], [.36, .46], [.12, .36], [.1, .1], [.3, 0], [0, 0]]), mat(0x3a4152, .5, .5)), mesh(once('fli', () => sculpt([{ t: 'c', a: [0, .7, 0], b: [.04, 1.25, 0], ra: .28, rb: .02, c: 0xff9a3c }, { t: 'c', a: [-.15, .7, .1], b: [-.2, 1.05, .1], ra: .16, rb: .02, c: 0xffc23d, k: .05 }], .03)), mat(0xff8f35, .5, 0, .8))), .3, .25, 1);
-  shot('sled', sled(), .9, .3, .95); shot('gull', gull(), .6, .3, .9); shot('ck_g', grp(plate({ f: 4, i: [], c: 'g' })), .3, .75, .95); shot('ck_s', grp(plate({ f: 4, i: [0], c: 's' })), .3, .6, .95); shot('ck_u', grp(plate({ f: 4, i: [], c: 'u' })), .3, .75, .95);
+  shot('espada', grp(at(sword(), 0, 0, 0)), .7, .2, .9); shot('lula', (l => { l.up = 1; for (let i = 0; i < 40; i++) l.update(.05, { st: 'in' }); return grp(l.g); })(new Lula()), .3, .15, .95); shot('sled', sled(), .9, .3, .95); shot('gull', gull(), .6, .3, .9); shot('ck_g', grp(plate({ f: 4, i: [], c: 'g' })), .3, .75, .95); shot('ck_s', grp(plate({ f: 4, i: [0], c: 's' })), .3, .6, .95); shot('ck_u', grp(plate({ f: 4, i: [], c: 'u' })), .3, .75, .95);
   shot('pantry', grp(mesh(rbox(.9, .45, .65, .04), wd, 0, .22, 0), ...[0, 1, 2, 3].map(i => at(ing(i), (i - 1.5) * .2, .42, (i % 2 - .5) * .22))), .4, .5, .95);
   r.dispose(); r.forceContextLoss(); return out;
 }
