@@ -121,7 +121,7 @@ function labels(s, dt) {
 function handle(e, s) {
   const P = e.p && ents.get(e.p), mine = e.p === G.me, C = e.c && ents.get('c' + e.c), T = TIER[s.up.igloo];
   switch (e.k) {
-    case 'gold': sfx.level(); setTimeout(() => sfx.tres(), 500); toast('100.000 clientes atendidos! O traje de Cozinheiro dourado é seu. Está no guarda-roupa', { i: 'cosouro', c: 'big2' }); { const m = ents.get(G.me); if (m) { w.cash(m.x, .6, m.z, 90, 2.4); m.rig.hop = 2; } } break;
+    case 'gold': sfx.level(); setTimeout(() => sfx.tres(), 500); toast('10.000 clientes atendidos! O traje de Cozinheiro dourado é seu. Está no guarda-roupa', { i: 'cosouro', c: 'big2' }); { const m = ents.get(G.me); if (m) { w.cash(m.x, .6, m.z, 90, 2.4); m.rig.hop = 2; } } break;
     case 'no': if (mine) { toast(e.m); sfx.no(); } break; case 'cast': if (mine) sfx.cast(); setTimeout(() => w.burst(HOLES[e.h].x, .1, HOLES[e.h].z, 8, 0xd8f4ff, { v: 1.5, s: .07 }), 300); break; case 'bite': if (mine) sfx.bite(); break; case 'hook': if (mine) sfx.splash(); break;
     case 'lost': if (mine) { toast('Escapou!'); sfx.lost(); } break;
     case 'catch': if (P) { const h = near(w.st, P.x, P.z, P.r) || HOLES[0]; w.burst(h.x, .1, h.z, 22, [0xffffff, 0xbfe9ff], { v: 3, s: .1 }); fly(fishObj(e.f, .9), new V(h.x, 0, h.z), new V(P.x, 1, P.z), .6); P.rig.hop = .7; } if (mine) { sfx.splash(); sfx.happy(); toast(e.nw ? `${FISH[e.f].n}: espécie nova, +1 pérola` : FISH[e.f].n, { i: 'fish' + e.f, c: e.nw ? 'big2' : '' }); } break;

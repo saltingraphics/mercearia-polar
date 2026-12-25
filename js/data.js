@@ -102,10 +102,10 @@ export const COS = {
     { id: 'b0', n: 'Nada', p: 0 }, { id: 'mochila', n: 'Mochila', p: 6 }, { id: 'capa', n: 'Capa de herói', p: 10 }, { id: 'peixe', n: 'Peixe amarrado', p: 8 }, { id: 'jato', n: 'Jato a vapor', p: 20 },
     { id: 'prancha', n: 'Prancha de surfe', p: 9 }, { id: 'violao', n: 'Violão', p: 10 }, { id: 'baloes', n: 'Balões', p: 11 }, { id: 'casco', n: 'Casco de tartaruga', p: 12 }, { id: 'asas', n: 'Asas de anjo', p: 20 }, { id: 'manto', n: 'Manto do rei', p: 30 }] },
   set: { n: 'Trajes', items: [
-    { id: 'ouro', n: 'Cozinheiro dourado', p: 0, q: 100000 }, { id: 's0', n: 'Nenhum', p: 0 }, { id: 'chefbranco', n: 'Cozinheiro', p: 16 }, { id: 'noel', n: 'Traje de Noel', p: 18 }, { id: 'smoking', n: 'Smoking', p: 22 }] },
+    { id: 'ouro', n: 'Cozinheiro dourado', p: 0, q: 10000 }, { id: 's0', n: 'Nenhum', p: 0 }, { id: 'chefbranco', n: 'Cozinheiro', p: 16 }, { id: 'noel', n: 'Traje de Noel', p: 18 }, { id: 'smoking', n: 'Smoking', p: 22 }] },
 };
 export const DEF_EQ = { color: 'c0', hat: 'gorro', neck: 'cachecol', face: 'f0', back: 'b0', set: 's0' };
-export const GOLD = 100000; // clientes atendidos para ganhar o cozinheiro dourado
+export const GOLD = 10000; // clientes atendidos para ganhar o cozinheiro dourado
 
 export const RIVALS = [
   { n: 'Iglu do Tonho', x: 17.5, z: -8.5, c: 0x3f8f6b, fame: 60, g: 16 },

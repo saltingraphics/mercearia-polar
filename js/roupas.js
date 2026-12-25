@@ -1,4 +1,4 @@
-// Guarda-roupa novo: chapéus, pescoço, rosto, costas e trajes completos (o cozinheiro dourado é da missão dos 100.000 clientes).
+// Guarda-roupa novo: chapéus, pescoço, rosto, costas e trajes completos (o cozinheiro dourado é da missão dos 10.000 clientes).
 import * as THREE from 'three';
 import { sculpt, rgb, mixc, sstep } from './sculpt.js';
 const S = Math.sin, K = Math.cos, PI = Math.PI, TAU = PI * 2;
