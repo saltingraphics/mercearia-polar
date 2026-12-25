@@ -4,51 +4,68 @@ import { mergeGeometries } from './vendor-bgu.js';
 import { sculpt, rgb, mixc, sstep } from './sculpt.js';
 import { COS, FISH, INGS, ANIMALS } from './data.js';
 import { LITE } from './device.js';
+import { makeRoupas } from './roupas.js';
 export const U = { time: { value: 0 }, rim: { value: new THREE.Color(0xbfd9ff) }, night: { value: 0 } };
 const G = {}, M = {}; const once = (k, f) => G[k] || (G[k] = f());
 const S = Math.sin, K = Math.cos, PI = Math.PI;
 
-// Pelúcia: borda macia que pega a luz do céu e uma textura fina de pelo/pena
+// Ruído e relevo calculados na hora: detalhe fino que some à distância, para não cintilar.
+const N3 = `float h31(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n31(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+vec3 relevo(vec3 vp,vec3 N,float h){vec3 a=dFdx(vp),b=dFdy(vp),r1=cross(b,N),r2=cross(N,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*N-g);}
+float perto(vec3 p,float f){return smoothstep(.9,.25,length(fwidth(p))*f);}`;
+const objPos = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP=position;'); };
+// Pelúcia: borda macia que pega a luz do céu, penugem em dois tamanhos e relevo
 function fuzzy(mat, amt = .55) {
   mat.onBeforeCompile = s => {
-    s.uniforms.uRim = U.rim; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vOP;uniform vec3 uRim;float h31(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-      float n31(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat fz=n31(vOP*vec3(70.,26.,70.));diffuseColor.rgb*=.9+.2*fz;')
+    s.uniforms.uRim = U.rim; objPos(s);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;uniform vec3 uRim;' + N3)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat pk=perto(vOP,70.),fz=mix(.5,n31(vOP*vec3(70.,26.,70.)),pk);${LITE ? 'float fy=fz;' : 'float fy=mix(.5,n31(vOP*vec3(170.,58.,170.)+7.),perto(vOP,170.));'}diffuseColor.rgb*=.84+.2*fz+.12*fy;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal=relevo(-vViewPosition,normal,(fz*.0065+fy*.003)*${(amt * 1.6).toFixed(2)});`)
       .replace('#include <opaque_fragment>', `float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.6);outgoingLight+=uRim*fr*${amt.toFixed(2)}*(.35+.65*diffuseColor.rgb)*(.7+.6*fz);\n#include <opaque_fragment>`);
   }; mat.customProgramCacheKey = () => 'fz' + amt; return mat;
+}
+// Madeira com veio e nós, metal escovado e tecido/tinta com grão
+const WOOD = new Set([0xa87348, 0xe3bd86, 0x6b482f, 0x8c6444, 0xe8c48c, 0x8f6440, 0xc98f55, 0x54402f, 0x5b3d28, 0x4a2c1c]);
+function detail(m, k) {
+  m.onBeforeCompile = s => { objPos(s);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;' + N3)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (k === 1 ? `float w0=n31(vOP*vec3(1.6,5.,5.)+3.)*2.2,gr=n31(vec3(vOP.x*2.2,vOP.y*24.+w0*3.,vOP.z*24.+w0*3.)),gf=mix(.5,n31(vOP*vec3(9.,95.,95.)),perto(vOP,95.));float dh=gr*.7+gf*.3;diffuseColor.rgb*=mix(vec3(.66,.58,.52),vec3(1.16,1.12,1.06),dh);` : k === 2 ? 'float dh=mix(.5,n31(vOP*vec3(14.,190.,14.)),perto(vOP,190.));diffuseColor.rgb*=.9+.2*dh;' : 'float dh=mix(.5,n31(vOP*62.),perto(vOP,62.));diffuseColor.rgb*=.93+.14*dh;'))
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(.5-dh)*${k === 1 ? '.35' : k === 2 ? '.22' : '.18'},.04,1.);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal=relevo(-vViewPosition,normal,dh*${k === 1 ? '.011' : k === 2 ? '.0012' : '.0035'});`);
+  }; m.customProgramCacheKey = () => 'dt' + k; return m;
 }
 export const plush = fuzzy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86 }));
 export const smooth = fuzzy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45 }), .25);
 export const wet = fuzzy(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .24, metalness: .12, clearcoat: .7, clearcoatRoughness: .2, iridescence: .35, iridescenceIOR: 1.4 }), .3);
-export const mat = (c, rough = .6, metal = 0, em = 0) => { const k = [c, rough, metal, em].join(); return M[k] || (M[k] = new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal, emissive: em ? c : 0, emissiveIntensity: em })); };
+export const mat = (c, rough = .6, metal = 0, em = 0) => { const k = [c, rough, metal, em].join(); if (M[k]) return M[k]; const m = M[k] = new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal, emissive: em ? c : 0, emissiveIntensity: em }); return em ? m : detail(m, WOOD.has(c) ? 1 : metal > .5 ? 2 : 0); };
 const eyeM = new THREE.MeshPhysicalMaterial({ color: 0x0a0d14, roughness: .08, clearcoat: 1 }), glint = new THREE.MeshBasicMaterial({ color: 0xffffff });
 export const glass = new THREE.MeshPhysicalMaterial({ color: 0xcfefff, roughness: .05, metalness: 0, transparent: true, opacity: .22, depthWrite: false, side: 2 });
 export function mesh(g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); Array.isArray(s) ? o.scale.set(...s) : o.scale.setScalar(s); o.castShadow = o.receiveShadow = true; return o; }
 export const grp = (...a) => { const g = new THREE.Group(); a.length && g.add(...a); return g; };
-export const rbox = (w, h, d, r = .04) => once(`rb${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, LITE ? 1 : 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
+export const rbox = (w, h, d, r = .04) => once(`rb${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, LITE ? 2 : 4, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
 export const cyl = (a, b, h, n = 28) => once(`cy${a},${b},${h},${n}`, () => new THREE.CylinderGeometry(a, b, h, n));
-export const sph = (r, n = LITE ? 15 : 24) => once(`sp${r},${n}`, () => new THREE.SphereGeometry(r, n, Math.round(n * .7)));
+export const sph = (r, n = LITE ? 18 : 32) => once(`sp${r},${n}`, () => new THREE.SphereGeometry(r, n, Math.round(n * .7)));
 export const tor = (R, r, a = PI * 2) => once(`to${R},${r},${a}`, () => new THREE.TorusGeometry(R, r, 14, 40, a));
-export const lathe = (k, pts) => once('la' + k, () => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), 40));
+export const lathe = (k, pts) => once('la' + k, () => { let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }); return new THREE.LatheGeometry((a < 0 ? [...pts].reverse() : pts).map(p => new THREE.Vector2(...p)), LITE ? 36 : 56); }); // perfil sempre com a face para fora
 const eye = (x, y, z, r = .05, sc = 0xffffff) => { const g = grp(mesh(sph(r, 20), eyeM), mesh(sph(r * .3, 8), glint, x > 0 ? -r * .28 : r * -.28, r * .42, r * .78), mesh(sph(r * .15, 8), glint, r * .35, -r * .3, r * .86)); g.position.set(x, y, z); g.children.forEach(c => c.castShadow = false); return g; };
 
 // ---------- Pinguim ----------
 const WHITE = rgb(0xfdf8ee), PINK = rgb(0xff9fa0);
-function penguinBody(color) {
+function penguinBody(color, c2) {
   const base = once('pengB', () => { const c = 0x000000;
-    return sculpt([{ t: 'e', p: [0, .56, 0], r: [.43, .5, .4], c }, { t: 'e', p: [0, .42, .04], r: [.45, .34, .42], c, k: .15 }, { t: 'e', p: [0, 1.1, .02], r: [.365, .345, .345], c, k: .2 }, { t: 'c', a: [0, .3, -.3], b: [0, .2, -.56], ra: .13, rb: .03, c, k: .14 }, { t: 'c', a: [0, 1.4, -.02], b: [.02, 1.52, -.07], ra: .05, rb: .015, c, k: .07 }], .026, (x, y, z, _, nx, ny, nz) => {
+    return sculpt([{ t: 'e', p: [0, .56, 0], r: [.43, .5, .4], c }, { t: 'e', p: [0, .42, .04], r: [.45, .34, .42], c, k: .15 }, { t: 'e', p: [0, 1.1, .02], r: [.365, .345, .345], c, k: .2 }, { t: 'c', a: [0, .3, -.3], b: [0, .2, -.56], ra: .13, rb: .03, c, k: .14 }, { t: 'c', a: [0, 1.4, -.02], b: [.02, 1.52, -.07], ra: .05, rb: .015, c, k: .07 }], .0175, (x, y, z, _, nx, ny, nz) => {
       if (z < -.02) return [0, 0, 0]; // r = barriga, g = bochecha
       const b = Math.hypot(x / .34, (y - .5) / .46) , f1 = Math.hypot((x - .125) / .175, (y - 1.09) / .2), f2 = Math.hypot((x + .125) / .175, (y - 1.09) / .2), n = Math.min(b, f1, f2);
       const ck = Math.min(Math.hypot((x - .235) / .075, (y - .995) / .05), Math.hypot((x + .235) / .075, (y - .995) / .05)); return [1 - sstep(.95, 1.05, n), 1 - sstep(.5, 1.15, ck), 0]; }); });
-  return once('peng' + color, () => { const g = base.clone(), a = base.attributes.color, o = new Float32Array(a.count * 3), c = rgb(color), p = base.attributes.position; for (let i = 0; i < a.count; i++) { const dk = mixc(c, [c[0] * .62, c[1] * .62, c[2] * .68], sstep(.9, .1, p.getY(i)) * .55); let v = mixc(dk, WHITE, a.getX(i)); v = mixc(v, PINK, a.getY(i) * .75); o.set(v, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(o, 3)); return g; });
+  return once('peng' + color + '_' + c2, () => { const g = base.clone(), a = base.attributes.color, o = new Float32Array(a.count * 3), c0 = rgb(color), cB = c2 === undefined ? null : rgb(c2), p = base.attributes.position; for (let i = 0; i < a.count; i++) { const c = cB ? mixc(cB, c0, sstep(.15, 1.3, p.getY(i) + S(p.getX(i) * 7) * .07)) : c0, dk = mixc(c, [c[0] * .62, c[1] * .62, c[2] * .68], sstep(.9, .1, p.getY(i)) * .55); let v = mixc(dk, WHITE, a.getX(i)); v = mixc(v, PINK, a.getY(i) * .75); o.set(v, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(o, 3)); return g; });
 }
-const wingG = c => once('wing' + c, () => { const d = rgb(c), k = [d[0] * .8, d[1] * .8, d[2] * .85]; return sculpt([{ t: 'e', p: [0, -.2, 0], r: [.07, .27, .15], c }, { t: 'e', p: [.02, -.4, -.01], r: [.045, .14, .1], c, k: .1 }], .022, (x, y, z, q) => mixc(q, x < -.01 ? WHITE : k, x < -.01 ? .8 : .4)); });
+const wingG = c => once('wing' + c, () => { const d = rgb(c), k = [d[0] * .8, d[1] * .8, d[2] * .85]; return sculpt([{ t: 'e', p: [0, -.2, 0], r: [.07, .27, .15], c }, { t: 'e', p: [.02, -.4, -.01], r: [.045, .14, .1], c, k: .1 }], .014, (x, y, z, q) => { const t = sstep(.004, -.022, x); return mixc(mixc(q, k, .4), WHITE, t * .85); }); });
 const footG = () => once('pfoot', () => sculpt([{ t: 'e', p: [0, .05, .04], r: [.1, .05, .12], c: 0xff8f35 }, ...[-1, 0, 1].map(i => ({ t: 'c', a: [i * .05, .04, .08], b: [i * .1, .032, .2 - Math.abs(i) * .025], ra: .04, rb: .034, c: 0xffa14a, k: .035 }))], .02));
 const beakG = () => once('beak', () => sculpt([{ t: 'c', a: [0, 0, 0], b: [0, -.025, .15], ra: .075, rb: .022, c: 0xff9a3c }, { t: 'e', p: [0, .02, .03], r: [.1, .05, .06], c: 0xffa94f, k: .04 }], .014));
 const beakL = () => once('beakL', () => sculpt([{ t: 'c', a: [0, 0, 0], b: [0, -.01, .1], ra: .05, rb: .018, c: 0xe87722 }], .014));
 
-export function hat(id) {
+function hatA(id) {
   const y = 1.1, g = grp(), wool = (c) => mat(c, .95), a = (...o) => g.add(...o);
   if (id === 'gorro') a(mesh(once('beanie', () => sculpt([{ t: 'e', p: [0, 0, 0], r: [.375, .39, .36], c: 0xe4573d }, { t: 'b', p: [0, -.3, 0], r: [.6, .38, .6], sub: 1, k: .02 }], .026, (x, yy, z, c) => { const w = Math.abs(S(Math.atan2(z, x) * 16)); return mixc(c, rgb(0xb93f2b), w > .8 ? .55 : 0); })), plush, 0, y + .035, 0, -.12), mesh(tor(.345, .06), wool(0xfff3e2), 0, y + .135, .01, PI / 2 - .12, 0, 0), mesh(pom(), plush, 0, y + .45, -.06));
   if (id === 'chef') a(mesh(cyl(.27, .25, .2), mat(0xffffff, .8), 0, y + .4, 0), mesh(once('chef', () => sculpt([{ t: 'e', p: [0, 0, 0], r: [.3, .16, .3], c: 0xffffff }, ...Array.from({ length: 7 }, (_, i) => ({ t: 'e', p: [K(i * PI * 2 / 7) * .22, .04, S(i * PI * 2 / 7) * .22], r: .15, c: 0xffffff, k: .04 }))], .03)), plush, 0, y + .58, 0));
@@ -63,15 +80,15 @@ export function hat(id) {
   return g;
 }
 const pom = () => once('pom', () => sculpt([{ t: 'e', p: [0, 0, 0], r: .1, c: 0xfff7ea }, ...Array.from({ length: 14 }, (_, i) => { const y = 1 - i / 6.5, r = Math.sqrt(1 - y * y), a = i * 2.4; return { t: 'e', p: [K(a) * r * .085, y * .085, S(a) * r * .085], r: .04, c: i % 2 ? 0xffffff : 0xf3e4cf, k: .02 }; })], .018));
-function neck(id) {
+function neckA(id) {
   const g = grp(), a = (...o) => g.add(...o), sc = (c1, c2) => a(mesh(once('scarf' + c1, () => { const t = new THREE.TorusGeometry(.35, .085, 16, 48), p = t.attributes.position, c = new Float32Array(p.count * 3), A = rgb(c1), B = rgb(c2); for (let i = 0; i < p.count; i++) c.set(Math.floor((Math.atan2(p.getY(i), p.getX(i)) / PI + 1) * 9) % 2 ? A : B, i * 3); t.setAttribute('color', new THREE.BufferAttribute(c, 3)); return t; }), plush, 0, .82, .01, PI / 2 + .06, 0, 0, [1, 1, .85]), mesh(once('sct' + c1, () => sculpt([{ t: 'b', p: [0, -.13, 0], r: [.075, .17, .03], rd: .028, c: c1, q: [0, 0, .1] }, { t: 'e', p: [0, .03, 0], r: .075, c: c1, k: .05 }], .02, (x, y, z, c) => y < -.05 && Math.floor(y * 14) % 2 ? rgb(c2) : c)), plush, .2, .76, .37, -.12, .4, .1));
-  if (id === 'cachecol') sc(0xff6f4e, 0xf25f3f); if (id === 'cachecol2') sc(0x2f9e8f, 0xfff2d8);
+  if (id === 'cachecol') sc(0xff6f4e, 0xf25f3f); if (id === 'cachecol2') sc(0x2f9e8f, 0xfff2d8); if (id === 'cachecol3') sc(0xd6303a, 0xffffff);
   if (id === 'gravata') a(mesh(once('bow', () => sculpt([{ t: 'e', p: [-.09, 0, 0], r: [.09, .07, .04], c: 0xd6304a }, { t: 'e', p: [.09, 0, 0], r: [.09, .07, .04], c: 0xd6304a, k: .01 }, { t: 'e', p: [0, 0, .015], r: .04, c: 0xa81f38, k: .01, hard: 1 }], .016)), smooth, 0, .8, .4));
-  if (id === 'avental') { const G1 = once('apron', () => { const p = new THREE.SphereGeometry(1, 32, 24, PI * .5 - .95, 1.9, PI * .28, PI * .46); p.scale(-1, 1, 1); p.scale(.475, .56, .465); const q = p.toNonIndexed(); q.computeVertexNormals(); return p; }); a(mesh(G1, once('aprM', () => new THREE.MeshStandardMaterial({ color: 0x2b6f9e, roughness: .9, side: 2 })), 0, .52, .015), mesh(tor(.33, .02), mat(0xf4ead6, .8), 0, .82, .01, PI / 2 + .1), mesh(fishGeo(0), wet, -.09, .52, .47, 0, PI / 2, 0, .33)); }
+  if (id === 'avental') { const G1 = once('apron', () => { const p = new THREE.SphereGeometry(1, 32, 24, PI * .5 - .95, 1.9, PI * .28, PI * .46); p.scale(-1, 1, 1); p.scale(.5, .578, .53); const q = p.toNonIndexed(); q.computeVertexNormals(); return p; }); a(mesh(G1, once('aprM', () => new THREE.MeshStandardMaterial({ color: 0x2b6f9e, roughness: .9, side: 2 })), 0, .52, .01), mesh(tor(.33, .02), mat(0xf4ead6, .8), 0, .82, .01, PI / 2 + .1), mesh(fishGeo(0), wet, -.09, .52, .56, 0, PI / 2, 0, .33)); }
   if (id === 'sino') a(mesh(tor(.35, .03), mat(0xc8323f, .7), 0, .81, .01, PI / 2 + .08), mesh(sph(.075), mat(0xffc83a, .2, .95), 0, .74, .4), mesh(rbox(.09, .012, .02, .005), mat(0x3a2a10, .6), 0, .72, .47));
   return g;
 }
-function face(id) {
+function faceA(id) {
   const g = grp(), a = (...o) => g.add(...o), dk = mat(0x20242f, .3);
   if (id === 'redondo') for (const s of [-1, 1]) a(mesh(tor(.095, .014), mat(0xb88a3a, .3, .8), s * .135, 1.13, .355, 0, s * .22), mesh(cyl(.09, .09, .004), glass, s * .135, 1.13, .355, PI / 2, 0, -s * .22));
   if (id === 'escuro') { for (const s of [-1, 1]) a(mesh(rbox(.2, .13, .035, .05), once('shM', () => new THREE.MeshPhysicalMaterial({ color: 0x10131c, roughness: .06, clearcoat: 1 })), s * .125, 1.13, .36, 0, s * .25)); a(mesh(rbox(.1, .025, .03, .01), dk, 0, 1.15, .385)); }
@@ -79,7 +96,7 @@ function face(id) {
   if (id === 'bigode') a(mesh(once('mst', () => sculpt([-1, 1].flatMap(s => [{ t: 'c', a: [s * .03, 0, 0], b: [s * .15, -.035, -.02], ra: .05, rb: .035, c: 0x4a2f22, k: .02 }, { t: 'c', a: [s * .15, -.035, -.02], b: [s * .22, .03, -.05], ra: .033, rb: .008, c: 0x4a2f22, k: .03 }]), .014)), plush, 0, .98, .4));
   return g;
 }
-function back(id) {
+function backA(id) {
   const g = grp(), a = (...o) => g.add(...o);
   if (id === 'mochila') a(mesh(rbox(.42, .44, .22, .09), mat(0x3c8d5a, .85), 0, .62, -.46), mesh(rbox(.28, .18, .1, .05), mat(0xe9b44c, .85), 0, .53, -.58), mesh(rbox(.44, .14, .24, .06), mat(0x2d6e45, .85), 0, .8, -.46), mesh(cyl(.07, .07, .5), mat(0xd85a48, .9), 0, .92, -.46, 0, 0, PI / 2));
   if (id === 'capa') { const c = mesh(once('cape', () => { const p = new THREE.PlaneGeometry(1, .8, 16, 12), q = p.attributes.position; for (let i = 0; i < q.count; i++) { const v = .4 - q.getY(i), u = q.getX(i); const w = .55 + v * .55; q.setXYZ(i, u * w, -v, -Math.sqrt(Math.max(0, .16 - u * u * .4)) * .85 - v * .35 + .03 * S(u * 18) * v); } p.computeVertexNormals(); return p; }), once('capeM', () => new THREE.MeshStandardMaterial({ color: 0xd2303f, roughness: .7, side: 2 })), 0, .87, -.05); c.name = 'cape'; a(c, mesh(tor(.34, .035), mat(0xffc83a, .3, .8), 0, .85, 0, PI / 2 + .05)); }
@@ -87,6 +104,11 @@ function back(id) {
   if (id === 'jato') for (const s of [-1, 1]) { a(mesh(lathe('jet', [[0, .26], [.06, .22], [.1, .1], [.1, -.15], [.07, -.2], [.1, -.27], [.08, -.27], [0, -.2]]), mat(s > 0 ? 0xc7ced8 : 0xc7ced8, .25, .85), s * .14, .66, -.5)); const f = mesh(lathe('flm', [[0, 0], [.06, -.03], [.04, -.14], [0, -.26]]), mat(0x66d9ff, .5, 0, 2.5), s * .14, .4, -.5); f.name = 'flame'; f.castShadow = false; a(f, mesh(rbox(.1, .06, .06, .02), mat(0xd8402f, .5), s * .06, .72, -.44)); }
   return g;
 }
+
+// roupas antigas + roupas novas na mesma chamada
+export const RP = makeRoupas({ mesh, grp, mat, rbox, cyl, sph, tor, lathe, plush, smooth, glass, once, pom, wingG });
+const ou = (a, b) => id => { const g = a(id); return g.children.length ? g : b(id); };
+export const hat = ou(hatA, RP.hat), neck = ou(neckA, RP.neck), face = ou(faceA, RP.face), back = ou(backA, RP.back);
 
 // ---------- Bichos ----------
 const TAU = PI * 2;
@@ -122,17 +144,17 @@ export class Rig {
     const hold = this.hk && !this.noHold; let L = -.12, Rr = -.12, lx = 0, rx = 0; if (hold) { lx = rx = -1.25; L = .2; Rr = .2; } if (o.act === 1) { rx = -1.35 + S(this.t * 1.7) * .04; lx = -1.05; Rr = .35; L = .5; } if (o.act === 2) { rx = -1.1 + S(this.t * 16) * .45; lx = -1; } if (o.act === 3) { lx = rx = -1.15; L = .25; Rr = .25; } if (o.wave) { Rr = -2.5 + S(this.t * 9) * .35; rx = 0; } if (this.hop > 0 && !hold) { L = Rr = -1.4 + S(this.t * 20) * .4; }
     const fl = S(f * 1) * .18 * w; const k = Math.min(1, dt * 14), A = this.arm; const e = (r, a, v) => r[a] += (v - r[a]) * k; e(A[0].rotation, 'x', lx + fl); e(A[1].rotation, 'x', rx - fl); e(A[0].rotation, 'z', L - w * .12); e(A[1].rotation, 'z', -Rr + w * .12);
     this.blink -= dt; if (this.eyes) { const c = this.blink < .12 ? .1 : 1; for (const q of this.eyes) q.scale.y = c; if (this.blink < 0) this.blink = 1.5 + Math.random() * 4; }
-    if (this.beakL) this.beakL.rotation.x = .1 + (this.hop > 0 ? .45 : 0) + Math.max(0, S(this.t * 1.1) - .97) * 8; if (this.brow) this.brow.visible = o.mood === 0;
-    if (this.anim) for (const a of this.anim) { if (a.name === 'spin') a.rotation.y += dt * (3 + w * 18); if (a.name === 'flame') a.scale.y = .8 + Math.random() * .4 + w * .9; if (a.name === 'cape') a.rotation.x = .08 + w * .5 + S(this.t * 5) * .04; }
+    if (o.talk) { A[1].rotation.x += (-.95 + S(this.t * 3.1) * .4 - A[1].rotation.x) * k; A[0].rotation.x += (-.35 + S(this.t * 2.3 + 1) * .3 - A[0].rotation.x) * k; this.b.rotation.x += S(this.t * 5) * .025 + .03; this.b.rotation.z += S(this.t * 2.2) * .025; } if (this.beakL) this.beakL.rotation.x = .1 + (o.talk ? Math.abs(S(this.t * 13)) * .5 : 0) + (this.hop > 0 ? .45 : 0) + Math.max(0, S(this.t * 1.1) - .97) * 8; if (this.brow) this.brow.visible = o.mood === 0;
+    if (this.anim) for (const a of this.anim) { if (a.name === 'spin') a.rotation.y += dt * (3 + w * 18); if (a.name === 'flame') a.scale.y = .8 + Math.random() * .4 + w * .9; if (a.name === 'halo') a.position.y = 1.72 + S(this.t * 2) * .025; if (a.name === 'asaE' || a.name === 'asaD') a.rotation.y = (a.name === 'asaD' ? 1 : -1) * (.35 + S(this.t * (3 + w * 9)) * (.16 + w * .22)); if (a.name === 'bal') { a.rotation.z = S(this.t * 1.3) * .1; a.rotation.x = -w * .35 + S(this.t * 1.7) * .06; } if (a.name === 'cape') a.rotation.x = .08 + w * .5 + S(this.t * 5) * .04; }
   }
 }
 export class Penguin extends Rig {
   constructor(eq) { super(); this.rate = 11; this.fz = .06; this.setEq(eq); }
   setEq(eq) {
     const k = JSON.stringify(eq); if (k === this.ek) return; this.ek = k; const ho = this.ho; this.b.clear(); this.g.clear(); this.g.add(this.b); this.b.add(ho); ho.position.set(0, .56, .62);
-    const c = (COS.color.items.find(i => i.id === eq.color) || COS.color.items[0]).c; this.b.add(mesh(penguinBody(c), plush)); this.limbs(.4, .84, .02, wingG(c), plush, .17, .06, footG(), smooth);
+    const ci = COS.color.items.find(i => i.id === eq.color) || COS.color.items[0], c = ci.c, T = Object.hasOwn(RP.SETS, eq.set || '') ? RP.SETS[eq.set] : null; this.gold = eq.set === 'ouro'; this.b.add(mesh(penguinBody(c, ci.c2), plush)); this.limbs(.4, .84, .02, wingG(T ? T.w : c), T && T.m || plush, .17, .06, footG(), smooth);
     this.eyes = [-1, 1].map(s => eye(s * .135, 1.14, .325, .055)); this.beakL = mesh(beakL(), smooth, 0, .985, .34, .1); this.b.add(...this.eyes, mesh(beakG(), smooth, 0, 1.02, .33), this.beakL);
-    this.brow = grp(...[-1, 1].map(s => mesh(rbox(.12, .025, .03, .01), mat(0x1c2230, .8), s * .135, 1.24, .335, 0, 0, s * -.35))); this.brow.visible = false; this.b.add(this.brow); this.b.add(hat(eq.hat), neck(eq.neck), face(eq.face), back(eq.back)); this.anim = []; this.b.traverse(o => { if (['spin', 'flame', 'cape'].includes(o.name)) this.anim.push(o); });
+    this.brow = grp(...[-1, 1].map(s => mesh(rbox(.12, .025, .03, .01), mat(0x1c2230, .8), s * .135, 1.24, .335, 0, 0, s * -.35))); this.brow.visible = false; this.b.add(this.brow); this.b.add(T && T.hat ? T.hat() : hat(eq.hat), T ? T.body() : neck(eq.neck), face(eq.face), back(eq.back)); this.anim = []; this.b.traverse(o => { if (['spin', 'flame', 'cape', 'halo', 'asaE', 'asaD', 'bal'].includes(o.name)) this.anim.push(o); });
     if (this.rod) this.b.add(this.rod);
   }
   setRod(on, lv = 0) { if (!!this.rod === on) return; if (!on) { this.b.remove(this.rod); this.rod = null; return; } this.rod = rod(lv); this.rod.position.set(.34, .62, .42); this.rod.rotation.set(.75, .1, 0); this.b.add(this.rod); }
@@ -206,11 +228,11 @@ export function coin() { return grp(mesh(cyl(.2, .2, .05, 36), mat(0xffc83a, .22
 
 // ---------- Miniaturas para a interface ----------
 export function makeIcons(env) {
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), N = 168; r.setSize(N, N); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), N = 232; r.setSize(N, N); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .1, 20), d = new THREE.DirectionalLight(0xfff2dd, 2.3); d.position.set(2, 4, 3); const d2 = new THREE.DirectionalLight(0x9cc8ff, 1.6); d2.position.set(-3, 1, -2); { const es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(9, 24, 12), new THREE.ShaderMaterial({ side: 1, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;void main(){vec3 D=normalize(d);gl_FragColor=vec4(mix(vec3(.55,.6,.7),vec3(1.1,1.15,1.25),smoothstep(-.4,.7,D.y))+3.*smoothstep(.8,.95,dot(D,normalize(vec3(.4,.6,.7)))),1.);}' }))); sc.environment = new THREE.PMREMGenerator(r).fromScene(es, .03).texture; sc.environmentIntensity = .45; } sc.add(d, d2, new THREE.HemisphereLight(0xe8f4ff, 0x8c98b0, .8)); const out = {}, B = new THREE.Box3(), c = new THREE.Vector3(), z = new THREE.Vector3();
   const shot = (k, o, ry = .6, el = .42, pad = 1.12) => { sc.add(o); o.rotation.y += ry; o.updateMatrixWorld(true); B.setFromObject(o); B.getCenter(c); B.getSize(z); const R = Math.max(z.x, z.y, z.z) * .5 * pad / Math.tan(13 * PI / 180) + z.z * .3; cam.position.set(c.x, c.y + S(el) * R, c.z + K(el) * R); cam.lookAt(c); r.render(sc, cam); out[k] = r.domElement.toDataURL(); sc.remove(o); };
   FISH.forEach((f, i) => { shot('fish' + i, grp(fish(i)), i === 2 ? 1.1 : 1.25, i === 2 ? .9 : .28, .95); shot('fil' + i, grp(fillet(i)), .9, .7, .95); }); INGS.forEach((g, i) => shot('ing' + i, grp(ing(i)), .3, .5, 1)); for (let i = 0; i < 6; i++) shot('tres' + i, grp(treasure(i)), .5, .35, 1.05); shot('coin', coin(), .45, .1); shot('pearl', pearlObj(), 0, .2, 1.1);
-  for (const k in COS) for (const it of COS[k].items) { if (/0$/.test(it.id) && k !== 'color') continue; if (k === 'color') { const p = new Penguin({ color: it.id, hat: 'h0', neck: 'n0', face: 'f0', back: 'b0' }); shot('cos' + it.id, p.g, .35, .15, .95); } else shot('cos' + it.id, { hat, neck, face, back }[k](it.id), k === 'back' ? PI + .5 : .4, .3, 1.05); }
+  for (const k in COS) for (const it of COS[k].items) { if (/0$/.test(it.id) && k !== 'color') continue; if (k === 'set') { shot('cos' + it.id, new Penguin({ color: 'c0', hat: it.id === 'noel' ? 'natal' : it.id === 'smoking' ? 'cartola' : 'h0', neck: 'n0', face: 'f0', back: 'b0', set: it.id }).g, .35, .15, .95); continue; } if (k === 'color') { const p = new Penguin({ color: it.id, hat: 'h0', neck: 'n0', face: 'f0', back: 'b0' }); shot('cos' + it.id, p.g, .35, .15, .95); } else shot('cos' + it.id, { hat, neck, face, back }[k](it.id), k === 'back' ? PI + .5 : .4, .3, 1.05); }
   ANIMALS.forEach((a, i) => { const b = new Beast(i); shot('ani' + i, b.g, .35, .15, .9); }); const st = (h, n) => new Penguin({ color: { fisher: 'c2', cutter: 'c5', server: 'c3' }[n], hat: h, neck: n === 'cutter' ? 'avental' : n === 'server' ? 'gravata' : 'cachecol2', face: 'f0', back: 'b0' }).g; shot('fisher', st('palha', 'fisher'), .35, .15, .95); shot('cutter', st('chef', 'cutter'), .35, .15, .95); shot('server', st('h0', 'server'), .35, .15, .95);
   for (let i = 0; i < 5; i++) shot('rod' + i, grp(at(rod(i), 0, 0, 0)), 0, .1, 1); shot('bucket', grp(bucket([0, 4, 1])), .3, .5); shot('plate', grp(plate({ f: 4, i: [0, 2] })), .3, .8, 1);
   const stl = mat(0xdfe6ec, .18, .9), wd = mat(0xa87348, .8), rd = mat(0xd8574a, .7), bl = mat(0x4f9fc6, .5), wh = mat(0xf6fbff, .6);

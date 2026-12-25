@@ -29,12 +29,12 @@ function field(P, x, y, z, wantCol) {
   return d;
 }
 export function sculpt(prims, cell = .035, paint) { if (LITE) cell *= 1.3;
-  const P = prims.map(prep), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  const P = prims.map(prep), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], mk = P.reduce((q, o, i) => i && !o.sub ? Math.max(q, o.k) : q, 0); // folga para a união suave não ser cortada
   for (const o of P) if (!o.sub) for (let a = 0; a < 3; a++) {
     if (o.t === 'c') { lo[a] = Math.min(lo[a], o.a[a] - o.ra, o.b[a] - o.rb); hi[a] = Math.max(hi[a], o.a[a] + o.ra, o.b[a] + o.rb); }
     else { const r = o.m ? Math.max(...o.r) * (o.t === 'b' ? 1.5 : 1) : o.r[a]; lo[a] = Math.min(lo[a], o.p[a] - r); hi[a] = Math.max(hi[a], o.p[a] + r); }
   }
-  for (let a = 0; a < 3; a++) { lo[a] -= cell * 2; hi[a] += cell * 2; }
+  for (let a = 0; a < 3; a++) { const m = cell * 2 + mk * .26; lo[a] -= m; hi[a] += m; }
   const nx = Math.ceil((hi[0] - lo[0]) / cell) + 1, ny = Math.ceil((hi[1] - lo[1]) / cell) + 1, nz = Math.ceil((hi[2] - lo[2]) / cell) + 1, V = new Float32Array(nx * ny * nz), at = (i, j, k) => i + nx * (j + ny * k);
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) { let i = 0; while (i < nx) { const d = field(P, lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell); V[at(i, j, k)] = d; const skip = Math.floor(Math.abs(d) * .45 / cell); i++; for (let s = 1; s < skip && i < nx; s++, i++) V[at(i, j, k)] = d; } }
   const id = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], cs = [], idx = [], ED = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]], v = new Float32Array(8);

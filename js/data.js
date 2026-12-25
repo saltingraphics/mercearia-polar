@@ -84,20 +84,28 @@ export const COS = {
   color: { n: 'Plumagem', items: [
     { id: 'c0', n: 'Clássico', p: 0, c: 0x26344a }, { id: 'c1', n: 'Oceano', p: 3, c: 0x1f6fb5 }, { id: 'c2', n: 'Pinho', p: 3, c: 0x2c7a5b },
     { id: 'c3', n: 'Framboesa', p: 4, c: 0xc23b5e }, { id: 'c4', n: 'Tangerina', p: 4, c: 0xe8762c }, { id: 'c5', n: 'Cacau', p: 4, c: 0x6d4433 },
-    { id: 'c6', n: 'Glacial', p: 7, c: 0x9fd4ea }, { id: 'c7', n: 'Dourado', p: 18, c: 0xd9a22b }] },
+    { id: 'c6', n: 'Glacial', p: 7, c: 0x9fd4ea }, { id: 'c7', n: 'Dourado', p: 18, c: 0xd9a22b },
+    { id: 'c8', n: 'Lilás', p: 5, c: 0x8468d6 }, { id: 'c9', n: 'Menta', p: 5, c: 0x4fbf9f }, { id: 'c10', n: 'Rosa', p: 5, c: 0xea6aa4 }, { id: 'c11', n: 'Aurora', p: 14, c: 0x2fd6a6, c2: 0x6a3fd8 }, { id: 'c12', n: 'Vulcão', p: 14, c: 0x2a1c22, c2: 0xff5a1f }, { id: 'c13', n: 'Galáxia', p: 16, c: 0x7a3fd0, c2: 0x101a4a }] },
   hat: { n: 'Chapéu', items: [
     { id: 'h0', n: 'Nenhum', p: 0 }, { id: 'gorro', n: 'Gorro com pompom', p: 0 }, { id: 'chef', n: 'Chapéu de chef', p: 5 }, { id: 'natal', n: 'Gorro de Natal', p: 5 },
     { id: 'fone', n: 'Abafador', p: 6 }, { id: 'palha', n: 'Chapéu de palha', p: 6 }, { id: 'cartola', n: 'Cartola', p: 9 }, { id: 'viking', n: 'Viking', p: 12 },
-    { id: 'pirata', n: 'Pirata', p: 12 }, { id: 'helice', n: 'Boné de hélice', p: 14 }, { id: 'coroa', n: 'Coroa real', p: 25 }] },
+    { id: 'pirata', n: 'Pirata', p: 12 }, { id: 'helice', n: 'Boné de hélice', p: 14 }, { id: 'coroa', n: 'Coroa real', p: 25 },
+    { id: 'cowboy', n: 'Chapéu de vaqueiro', p: 8 }, { id: 'flores', n: 'Coroa de flores', p: 8 }, { id: 'capitao', n: 'Quepe de capitão', p: 9 }, { id: 'rena', n: 'Chifres de rena', p: 10 }, { id: 'mago', n: 'Chapéu de mago', p: 13 }, { id: 'polvo', n: 'Polvo de estimação', p: 15 }, { id: 'aureola', n: 'Auréola', p: 18 }, { id: 'astro', n: 'Capacete espacial', p: 20 }] },
   neck: { n: 'Pescoço', items: [
     { id: 'n0', n: 'Nenhum', p: 0 }, { id: 'cachecol', n: 'Cachecol coral', p: 0 }, { id: 'cachecol2', n: 'Cachecol listrado', p: 4 }, { id: 'gravata', n: 'Gravata-borboleta', p: 5 },
-    { id: 'avental', n: 'Avental de peixaria', p: 7 }, { id: 'sino', n: 'Guizo', p: 6 }] },
+    { id: 'avental', n: 'Avental de peixaria', p: 7 }, { id: 'sino', n: 'Guizo', p: 6 },
+    { id: 'cachecol3', n: 'Cachecol natalino', p: 5 }, { id: 'bandana', n: 'Bandana', p: 5 }, { id: 'perolas', n: 'Colar de pérolas', p: 9 }, { id: 'colete', n: 'Colete salva-vidas', p: 9 }, { id: 'medalha', n: 'Medalha de ouro', p: 12 }] },
   face: { n: 'Rosto', items: [
-    { id: 'f0', n: 'Nenhum', p: 0 }, { id: 'redondo', n: 'Óculos redondos', p: 4 }, { id: 'escuro', n: 'Óculos escuros', p: 6 }, { id: 'ski', n: 'Máscara de esqui', p: 8 }, { id: 'bigode', n: 'Bigodão', p: 7 }] },
+    { id: 'f0', n: 'Nenhum', p: 0 }, { id: 'redondo', n: 'Óculos redondos', p: 4 }, { id: 'escuro', n: 'Óculos escuros', p: 6 }, { id: 'ski', n: 'Máscara de esqui', p: 8 }, { id: 'bigode', n: 'Bigodão', p: 7 },
+    { id: 'palhaco', n: 'Nariz de palhaço', p: 4 }, { id: 'tapaolho', n: 'Tapa-olho', p: 6 }, { id: 'coracao', n: 'Óculos de coração', p: 8 }, { id: 'barba', n: 'Barba de Noel', p: 9 }, { id: 'monoculo', n: 'Monóculo', p: 10 }] },
   back: { n: 'Costas', items: [
-    { id: 'b0', n: 'Nada', p: 0 }, { id: 'mochila', n: 'Mochila', p: 6 }, { id: 'capa', n: 'Capa de herói', p: 10 }, { id: 'peixe', n: 'Peixe amarrado', p: 8 }, { id: 'jato', n: 'Jato a vapor', p: 20 }] },
+    { id: 'b0', n: 'Nada', p: 0 }, { id: 'mochila', n: 'Mochila', p: 6 }, { id: 'capa', n: 'Capa de herói', p: 10 }, { id: 'peixe', n: 'Peixe amarrado', p: 8 }, { id: 'jato', n: 'Jato a vapor', p: 20 },
+    { id: 'prancha', n: 'Prancha de surfe', p: 9 }, { id: 'violao', n: 'Violão', p: 10 }, { id: 'baloes', n: 'Balões', p: 11 }, { id: 'casco', n: 'Casco de tartaruga', p: 12 }, { id: 'asas', n: 'Asas de anjo', p: 20 }, { id: 'manto', n: 'Manto do rei', p: 30 }] },
+  set: { n: 'Trajes', items: [
+    { id: 'ouro', n: 'Cozinheiro dourado', p: 0, q: 100000 }, { id: 's0', n: 'Nenhum', p: 0 }, { id: 'chefbranco', n: 'Cozinheiro', p: 16 }, { id: 'noel', n: 'Traje de Noel', p: 18 }, { id: 'smoking', n: 'Smoking', p: 22 }] },
 };
-export const DEF_EQ = { color: 'c0', hat: 'gorro', neck: 'cachecol', face: 'f0', back: 'b0' };
+export const DEF_EQ = { color: 'c0', hat: 'gorro', neck: 'cachecol', face: 'f0', back: 'b0', set: 's0' };
+export const GOLD = 100000; // clientes atendidos para ganhar o cozinheiro dourado
 
 export const RIVALS = [
   { n: 'Iglu do Tonho', x: 17.5, z: -8.5, c: 0x3f8f6b, fame: 60, g: 16 },
@@ -125,7 +133,10 @@ export const PROPS = [ // árvores e pedras com colisão: x, z, raio, tipo
   [9.5, -11, .7, 't'], [12, -13.5, .8, 't'], [6, -13, .7, 't'], [-7, -12.5, .8, 't'], [-10, -10.5, .7, 't'], [-4, -15, .8, 't'], [1.5, -14, .7, 't'], [-13.5, -13, .9, 't'],
   [28.5, -11, .8, 't'], [29, 9.5, .8, 't'], [42.5, 5.5, .7, 't'], [13.5, 14.5, .7, 't'], [22, 15.5, .8, 't'], [-22.5, 9.5, .8, 't'], [-10.8, 14.2, .7, 't'], [-22, -8, .9, 't'], [-18, -10.8, .7, 't'],
   [10.8, -4.6, .8, 'r'], [-10.4, -6.4, .9, 'r'], [13.8, 2.6, .6, 'r'], [-9.6, 9.6, .6, 'r'], [22, -13, 1, 'r'],
+  ...[[5.9, 14.7], [6.7, 15.75], [7.5, 16.8], [8.2, 17.75], [-5.9, 14.7], [-6.7, 15.75], [-7.5, 16.8], [-8.2, 17.75], [15.9, 4.7], [17.3, 5], [18.7, 5.2], [20.1, 5.25], [21.5, 5.15], [22.9, 4.95]].map(p => [...p, .5, 'x']), [-7.4, 11.4, .75, 'x'], [-8.7, 5.6, .25, 'x'], [10.4, 6, .25, 'x'],
 ];
+const P4 = (a, s = 1) => a.map(p => [p[0] * s, p[1]]);
+export const DECO = { SNOWMAN: [-7.4, 11.4], SIGNS: [[-8.7, 5.6, '⬅ Lago', .1, '#2b6f8f'], [10.4, 6, 'Mercado ➡', -.1, '#2f8a56']], FENCES: [P4([[5.9, 14.7], [6.7, 15.75], [7.5, 16.8], [8.2, 17.75]]), P4([[5.9, 14.7], [6.7, 15.75], [7.5, 16.8], [8.2, 17.75]], -1), P4([[15.9, 4.7], [17.3, 5], [18.7, 5.2], [20.1, 5.25], [21.5, 5.15], [22.9, 4.95]])] };
 export function seatPos(tier, i) { const T = TIER[tier]; return { x: (i - (T.seats - 1) / 2) * 1.4 - .3, z: T.cz + 1.15 }; }
 export function doorPos(tier, side, off = 0) { const r = TIER[tier].R + off; return { x: side * Math.cos(DOOR_A) * r, z: Math.sin(DOOR_A) * r }; }
 export function stations(s) {

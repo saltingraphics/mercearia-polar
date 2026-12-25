@@ -1,5 +1,5 @@
 // Simulação do jogo. Roda no navegador (solo) ou no servidor (co-op).
-import { COOK, EVENTS, MARKET, VERSION, DAY, FISH, TREASURE, INGS, ANIMALS, UP, CAP, STAFF, SPECIAL, COS, DEF_EQ, RIVALS, WEATHER, TIER, HOLES, ISLAND, seatPos, doorPos, stations, xpNeed, bills, ranking } from './data.js';
+import { COOK, EVENTS, MARKET, VERSION, DAY, FISH, TREASURE, INGS, ANIMALS, UP, CAP, STAFF, SPECIAL, COS, GOLD, DEF_EQ, RIVALS, WEATHER, TIER, HOLES, ISLAND, seatPos, doorPos, stations, xpNeed, bills, ranking } from './data.js';
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), pick = a => a[Math.floor(R() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wpick = ws => { let t = R() * ws.reduce((a, b) => a + b, 0); for (let i = 0; i < ws.length; i++) if ((t -= ws[i]) < 0) return i; return 0; };
 const sum = a => a.reduce((x, y) => x + y, 0), r2 = v => Math.round(v * 100) / 100;
@@ -7,7 +7,7 @@ const sum = a => a.reduce((x, y) => x + y, 0), r2 = v => Math.round(v * 100) / 1
 export function newSave(name = 'Mercearia Polar') {
   return { v: VERSION, name, day: 1, money: 40, pearls: 6, xp: 0, lvl: 1, rep: 2.5, happy: 70, fame: 0, debt: 0, late: 0, tut: 0, served: 0,
     up: { rod: 0, knife: 0, bucket: 0, freezer: 0, vitrine: 0, boots: 0, igloo: 0, sign: 0, stove: 0, pantry: 0, sled: 0 }, ing: [10, 10, 10, 10], rec: {}, mk: [1, 1, 1, 1], staff: { fisher: 0, cutter: 0, server: 0 },
-    sp: {}, own: {}, raw: [0, 0, 0, 0, 0, 0, 0], fil: [0, 0, 0, 0, 0, 0, 0], dex: {}, rivals: RIVALS.map(r => ({ fame: r.fame })), weather: 'calm', goals: null };
+    sp: {}, own: { avental: 1 }, raw: [0, 0, 0, 0, 0, 0, 0], fil: [0, 0, 0, 0, 0, 0, 0], dex: {}, rivals: RIVALS.map(r => ({ fame: r.fame })), weather: 'calm', goals: null };
 }
 const SAVE_KEYS = Object.keys(newSave());
 
@@ -26,6 +26,7 @@ export class Sim {
   join(id, name, eq) {
     const i = Object.keys(this.s.pl).length, d = doorPos(this.s.up.igloo, -1, 1.4);
     this.s.pl[id] = { name: String(name || 'Pinguim').slice(0, 14), x: d.x - i * .9, z: d.z + .6 + i * .5, r: 0, m: 0, h: false, hold: null, f: null, sl: null, su: 0, eq: { ...DEF_EQ, ...(eq || {}) }, slot: i, em: null };
+    if (id === 'p1' && this.s.pl[id].eq.set === 'ouro' && !this.s.own.ouro) this.s.pl[id].eq.set = 's0';
     if (i >= 2 && this.s.sleds.length < 2) this.s.sleds.push(this.sledHome(1));
     this.emit('join', { n: this.s.pl[id].name });
   }
@@ -73,6 +74,7 @@ export class Sim {
       case 'fire': if (STAFF[a.id] && s.staff[a.id]) { s.staff[a.id] = 0; for (const b of s.boards) if (b.n) b.n = 0; for (const c of s.cust) c.cl = 0; this.restaff(); this.dirty = true; } break;
       case 'special': { const u = SPECIAL[a.id]; if (!u || s.sp[a.id]) break; if (s.pearls < u.pearls) return no('Faltam pérolas'); s.pearls -= u.pearls; s.sp[a.id] = 1; this.dirty = true; this.emit('buy', { id: a.id, n: u.n }); break; }
       case 'cos': { const c = COS[a.c], it = c && c.items.find(i => i.id === a.id); if (!it) break;
+        if (it.q && !s.own[it.id]) return no(`Atenda ${it.q.toLocaleString('pt-BR')} clientes para ganhar`);
         if (it.p && !s.own[it.id]) { if (s.pearls < it.p) return no('Faltam pérolas'); s.pearls -= it.p; s.own[it.id] = 1; this.dirty = true; this.emit('buy', { id: it.id, n: it.n }); }
         p.eq = { ...p.eq, [a.c]: it.id }; break; }
       case 'pay': { const v = Math.min(s.debt, s.money); if (v > 0) { s.money -= v; s.debt -= v; if (!s.debt) s.late = 0; this.emit('paid', { v }); } break; }
@@ -143,7 +145,7 @@ export class Sim {
   serve(c, plate, id) {
     const s = this.s, A = ANIMALS[c.a], fest = s.weather === 'fest' ? 1.5 : 1, sat = clamp(35 + c.p * 80, 0, 100);
     const price = Math.round((FISH[plate.f].price * (plate.c ? 1.2 : 1) + (plate.c ? COOK[plate.c].price : 0) + sum(plate.i.map(i => INGS[i].price))) * (1 + s.rep * .05) * (c.vip ? 1.6 : 1)), tip = Math.round(price * .3 * clamp(c.p * 1.2, 0, 1) * A.tip * fest);
-    s.money += price + tip; const d = s.today; d.served++; s.served++; d.gain += price; d.tips += tip; d.sat += sat;
+    s.money += price + tip; const d = s.today; d.served++; s.served++; if (s.served >= GOLD && !s.own.ouro) { s.own.ouro = 1; this.dirty = true; this.emit('gold'); } d.gain += price; d.tips += tip; d.sat += sat;
     s.happy = clamp(s.happy + (sat - s.happy) * .13, 0, 100); s.rep = clamp(s.rep + (sat > 50 ? (sat - 50) / 50 * .055 * (1.05 - s.rep / 5) : (sat - 50) / 50 * .08) * (c.vip ? 3 : 1), 0, 5);
     const fm = Math.round((1 + sat / 30) * (c.vip ? 3 : 1) * (s.sp.statue ? 1.1 : 1)); s.fame += fm; d.fame += fm;
     this.xp(6 + plate.f * 3 + plate.i.length * 2 + (plate.c ? 5 : 0)); this.goal('serve'); this.goal('tips', tip); if (sat > 80) this.goal('happy');
